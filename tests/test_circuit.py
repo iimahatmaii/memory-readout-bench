@@ -9,6 +9,7 @@ from mrb.circuit import (
     N_KC,
     N_PN,
     build_J,
+    build_degree_matched_J,
     encode_odors,
     n_active_kcs,
     sample_odors,
@@ -82,3 +83,29 @@ def test_coding_level_exact():
     assert expected == round(F * N_KC)
     active_counts = k.sum(axis=1)
     assert np.array_equal(active_counts, np.full(20, expected))
+
+
+def test_build_degree_matched_J_preserves_degrees():
+    """Each KC keeps its prescribed PN-partner count; partners are random."""
+    rng = np.random.default_rng(11)
+    degrees = np.array([1, 3, 0, 5, 2], dtype=int)
+    n_pn = 8
+    J = build_degree_matched_J(degrees, n_pn=n_pn, rng=rng)
+    assert J.shape == (5, n_pn)
+    assert np.array_equal(J.sum(axis=1), degrees.astype(float))
+    assert set(np.unique(J)).issubset({0.0, 1.0})
+
+
+def test_build_degree_matched_J_same_seed_identical():
+    degrees = np.array([2, 4, 1], dtype=int)
+    n_pn = 6
+    J_a = build_degree_matched_J(degrees, n_pn=n_pn, rng=np.random.default_rng(99))
+    J_b = build_degree_matched_J(degrees, n_pn=n_pn, rng=np.random.default_rng(99))
+    J_c = build_degree_matched_J(degrees, n_pn=n_pn, rng=np.random.default_rng(100))
+    assert np.array_equal(J_a, J_b)
+    assert not np.array_equal(J_a, J_c)
+
+
+def test_build_degree_matched_J_requires_rng():
+    with pytest.raises(ValueError, match="rng"):
+        build_degree_matched_J(np.array([2, 2]), n_pn=5, rng=None)

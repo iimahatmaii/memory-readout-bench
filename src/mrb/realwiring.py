@@ -43,3 +43,27 @@ def load_real_J(
     if binarize:
         J = (J > 0.0).astype(float)
     return J
+
+
+def drop_zero_partner_kcs(J: np.ndarray) -> np.ndarray:
+    """Remove Kenyon cells that receive no PN input after thresholding.
+
+    Biologically: a KC with zero PN partners cannot encode odors under the
+    PN→KC drive model used here, so those rows are dropped before learning
+    and decoding. Remaining rows keep their original PN columns.
+
+    Parameters
+    ----------
+    J : PN→KC connectivity, shape (n_kc, n_pn). Nonzero entries count as
+        partners (works for binary or count matrices).
+
+    Returns
+    -------
+    J_kept : same width as ``J``, with only rows that have at least one
+        nonzero PN partner.
+    """
+    J = np.asarray(J, dtype=float)
+    if J.ndim != 2:
+        raise ValueError(f"J must be 2-D (n_kc, n_pn); got shape {J.shape}")
+    keep = np.any(J != 0.0, axis=1)
+    return J[keep]

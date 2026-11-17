@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mrb.realwiring import load_real_J
+from mrb.realwiring import drop_zero_partner_kcs, load_real_J
 
 
 def _write_synthetic_npz(tmp_path: Path) -> Path:
@@ -83,3 +83,29 @@ def test_load_real_J_missing_counts_key(tmp_path: Path):
     np.savez(path, kc_ids=np.array([1]), pn_ids=np.array([2]))
     with pytest.raises(KeyError):
         load_real_J(path)
+
+
+def test_drop_zero_partner_kcs_removes_empty_rows(tmp_path: Path):
+    path = _write_synthetic_npz(tmp_path)
+    J = load_real_J(path, binarize=True, min_synapses=1)
+    J_kept = drop_zero_partner_kcs(J)
+    # Synthetic matrix has one all-zero KC row (index 3).
+    assert J_kept.shape == (3, 3)
+    assert np.all(J_kept.sum(axis=1) > 0)
+
+
+def test_drop_zero_partner_kcs_after_threshold(tmp_path: Path):
+    path = _write_synthetic_npz(tmp_path)
+    J = load_real_J(path, binarize=True, min_synapses=3)
+    J_kept = drop_zero_partner_kcs(J)
+    # Rows 1 and 3 are empty after threshold 3.
+    assert J_kept.shape == (2, 3)
+    assert np.array_equal(
+        J_kept,
+        np.array(
+            [
+                [0.0, 0.0, 1.0],
+                [1.0, 1.0, 0.0],
+            ]
+        ),
+    )

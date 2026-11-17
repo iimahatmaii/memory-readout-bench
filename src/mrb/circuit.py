@@ -46,6 +46,49 @@ def build_J(
     return J
 
 
+def build_degree_matched_J(
+    degrees: np.ndarray,
+    n_pn: int,
+    rng: np.random.Generator | None = None,
+) -> np.ndarray:
+    """Build a random binary J that preserves each KC's PN in-degree.
+
+    Biologically: a degree-matched null model keeps the claw count of every
+    Kenyon cell (as measured in EM) but redraws which projection neurons those
+    claws contact. Comparing real wiring to this control asks whether anatomy
+    beyond degree structure matters for memory readout.
+
+    Parameters
+    ----------
+    degrees : integer PN-partner count per KC, shape (n_kc,). Each entry must
+        satisfy 0 <= d <= n_pn.
+    n_pn : number of projection neurons (columns).
+    rng : seeded NumPy Generator; required for reproducibility.
+
+    Returns
+    -------
+    J : array of shape (n_kc, n_pn) with exactly ``degrees[i]`` ones in row i.
+    """
+    if rng is None:
+        raise ValueError("rng (np.random.Generator) must be provided explicitly")
+    degrees = np.asarray(degrees, dtype=int)
+    if degrees.ndim != 1:
+        raise ValueError(f"degrees must be 1-D, got shape {degrees.shape}")
+    if np.any(degrees < 0) or np.any(degrees > n_pn):
+        raise ValueError(f"each degree must be in [0, n_pn], got range "
+                         f"[{int(degrees.min())}, {int(degrees.max())}] vs n_pn={n_pn}")
+
+    n_kc = int(degrees.shape[0])
+    J = np.zeros((n_kc, n_pn), dtype=float)
+    for i in range(n_kc):
+        d = int(degrees[i])
+        if d == 0:
+            continue
+        pn_idx = rng.choice(n_pn, size=d, replace=False)
+        J[i, pn_idx] = 1.0
+    return J
+
+
 def sample_odors(
     n_odors: int,
     n_pn: int = N_PN,
