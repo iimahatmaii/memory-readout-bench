@@ -20,7 +20,7 @@ def init_W(n_kc: int = N_KC) -> np.ndarray:
     """Create naive KC→MBON weights before learning.
 
     Biologically: in the untrained mushroom body, KC→MBON synapses start strong;
-    learning weakens (depresses) selected synapses rather than potiating from zero.
+    learning weakens (depresses) selected synapses rather than potentiating from zero.
     Row 0 is the approach MBON compartment; row 1 is the avoid compartment.
 
     Parameters

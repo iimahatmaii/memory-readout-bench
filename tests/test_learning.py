@@ -64,23 +64,24 @@ def test_depressed_fraction_matches_analytic():
 # --- Test 5: behavior check ---
 
 
-def test_behavior_punished_odor_positive_distractor_near_zero():
+def test_behavior_punished_odor_positive_distractors_near_zero():
     rng = np.random.default_rng(1)
     J = build_J(rng=rng)
     conditioned = sample_odors(1, rng=rng)[0]
-    distractor = sample_odors(1, rng=rng)[0]
+    distractors = sample_odors(50, rng=rng)
 
     k_cond = encode_odors(J, conditioned, f=F)
-    k_dist = encode_odors(J, distractor, f=F)
+    k_dist = encode_odors(J, distractors, f=F)
 
     W = apply_depression(init_W(J.shape[0]), k_cond, PUNISH, eta=ETA)
 
     v_cond = behavior_valence(W, k_cond)
-    v_dist = behavior_valence(W, k_dist)
+    v_dist = np.array([behavior_valence(W, k) for k in k_dist])
 
     assert v_cond > 0.0
-    # Untrained overlap is sparse, so distractor valence stays near 0 vs conditioned.
-    assert abs(v_dist) < 0.2 * v_cond
+    # Distractors share only about f (5%) of their KCs with the conditioned
+    # odor, so their average valence is a small fraction of v_cond.
+    assert np.mean(np.abs(v_dist)) < 0.1 * v_cond
 
 
 def test_train_memories_returns_W_and_pairs():
