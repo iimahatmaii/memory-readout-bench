@@ -52,6 +52,9 @@ pip install -e .
 pytest
 python scripts/fig1_decoding_vs_memories.py
 python scripts/fig2_measurement_degradation.py
+python scripts/fig3_blind_reconstruction.py
+python scripts/fig4_peeling_vs_blend.py        # several minutes (hill-climbing)
+python scripts/fig5_correlated_odors.py
 ```
 
 `pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The figure scripts write `results/fig1.csv` / `results/fig2.csv` and the PNGs under `figures/`.

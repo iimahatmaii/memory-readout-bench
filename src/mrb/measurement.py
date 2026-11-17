@@ -59,3 +59,59 @@ def degrade(
         W_obs[missed] = 1.0
 
     return W_obs
+
+
+def degrade_binary(
+    W: np.ndarray,
+    rng: np.random.Generator | None = None,
+    sigma: float = 0.52,
+    ratio: float = 0.224,
+    dropout: float = 0.0,
+) -> np.ndarray:
+    """Model EM that only recovers depressed vs naive, not continuous weight.
+
+    Biologically: EM often cannot resolve graded synapse size into continuous
+    efficacy. Here every depressed synapse (true weight < 1) is observed as a
+    single relative size ``ratio``, and untouched synapses stay at 1. Multiplicative
+    log-normal noise then corrupts that binary map, and unobserved synapses are
+    filled in as naive weight 1 (``dropout``). The input ``W`` is never modified.
+
+    Operations: (1) binarize to ``{ratio, 1}``, (2) multiply by
+    ``exp(sigma · N(0,1))``, (3) set each entry to 1 with probability ``dropout``.
+
+    Parameters
+    ----------
+    W : true KC→MBON weights, shape (2, n_kc). Row 0 = approach, row 1 = avoid.
+    rng : seeded NumPy Generator; required.
+    sigma : scale of log-normal size noise after binarization.
+    ratio : observed size assigned to every depressed synapse (true W < 1).
+    dropout : probability each synapse is unobserved and replaced by 1.0.
+
+    Returns
+    -------
+    W_obs : binary-then-noisy observation of ``W``, same shape.
+    """
+    if rng is None:
+        raise ValueError("rng (np.random.Generator) must be provided explicitly")
+    if not (0.0 <= dropout <= 1.0):
+        raise ValueError(f"dropout must be in [0, 1], got {dropout}")
+    if sigma < 0.0:
+        raise ValueError(f"sigma must be >= 0, got {sigma}")
+    if ratio < 0.0:
+        raise ValueError(f"ratio must be >= 0, got {ratio}")
+
+    W_arr = np.asarray(W, dtype=float)
+    # (1) Binary observed state: depressed → ratio, naive (W == 1) → 1.0.
+    W_obs = np.where(W_arr < 1.0, ratio, 1.0).astype(float, copy=False)
+
+    # (2) Multiplicative log-normal size noise.
+    if sigma > 0.0:
+        W_obs = W_obs * np.exp(sigma * rng.standard_normal(W_obs.shape))
+
+    # (3) Unobserved synapses assumed untouched (naive weight 1).
+    if dropout > 0.0:
+        missed = rng.random(W_obs.shape) < dropout
+        W_obs = W_obs.copy()
+        W_obs[missed] = 1.0
+
+    return W_obs
