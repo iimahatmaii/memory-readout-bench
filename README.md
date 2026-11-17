@@ -24,6 +24,7 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 - A weight floor of 0.2 collapses AUC to ~0.50 by `K = 320`; 50% synapse dropout reaches mean AUC 0.803 at `K = 80` and 0.565 at `K = 160`.
 - Blind reconstruction recovers a single memory at mean centered cosine 0.918 (`K = 1`) but falls to 0.390 at `K = 10`; peeling beats blending at higher load (matched cosine 0.559 vs 0.406 at `K = 10`) while over-counting (found/true 1.40).
 - Correlated odors raise mean KC overlap from 0.050 (`rho = 0`) to 0.870 (`rho = 0.9`); at `K = 80`, mean AUC falls from 0.999 to 0.589.
+- If synapses are observed only as a binary state plus noise, decoding collapses much earlier than with graded weights.
 
 ![Figure 1: candidate-odor decoding vs number of stored memories](figures/fig1_decoding_vs_memories.png)
 
@@ -31,7 +32,7 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 
 ![Figure 2: candidate-odor decoding under EM measurement degradation](figures/fig2_measurement_degradation.png)
 
-*Figure 2.* Lognormal noise alone barely changes performance (`sigma = 0.5` and `sigma = 1.0` stay close to perfect at every `K`). A floor of 0.2 collapses AUC to ~0.50 by `K = 320`, and 50% dropout collapses earlier (mean AUC 0.803 at `K = 80`, 0.565 at `K = 160`). These curves are for the current sum-of-drops decoder, which averages noise across 100 KCs; dropout is treated as unknown to the decoder, so the dropout curve is a pessimistic case.
+*Figure 2.* Lognormal noise alone barely changes performance (`sigma = 0.5` and `sigma = 1.0` stay close to perfect at every `K`). A floor of 0.2 collapses AUC to ~0.50 by `K = 320`, and 50% dropout collapses earlier (mean AUC 0.803 at `K = 80`, 0.565 at `K = 160`). These curves are for the current sum-of-drops decoder, which averages noise across 100 KCs; dropout is treated as unknown to the decoder, so the dropout curve is a pessimistic case. Parameters here are placeholders; Figure 6 uses values from Dorkenwald et al. 2022 (`sigma_ln` about 0.52, small/large ratio 0.224, about 11% missed synapses).
 
 ![Figure 3: blind reconstruction from depressed synapses](figures/fig3_blind_reconstruction.png)
 
@@ -45,6 +46,10 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 
 *Figure 5.* Mixing correlated odors raises mean KC overlap from 0.050 at `rho = 0` to 0.870 at `rho = 0.9`. At `K = 80`, mean conditioned AUC falls from 0.999 (`rho = 0`) to 0.952 (`rho = 0.5`), 0.798 (`rho = 0.75`), and 0.589 (`rho = 0.9`).
 
+![Figure 6: candidate-odor decoding under continuous vs binary EM measurement](figures/fig6_realistic_measurement.png)
+
+*Figure 6.* Continuous lognormal noise (`sigma = 0.52`) stays close to perfect weights (mean AUC 0.996 at `K = 80`, 0.963 at `K = 160`, 0.783 at `K = 320`). Binary depressed/naive synapses collapse earlier (mean AUC 0.652 at `K = 160` without dropout; 0.568 with dropout 0.11), near chance by `K = 320` (0.504 and 0.491).
+
 ## How to run
 
 ```bash
@@ -55,6 +60,7 @@ python scripts/fig2_measurement_degradation.py
 python scripts/fig3_blind_reconstruction.py
 python scripts/fig4_peeling_vs_blend.py        # several minutes (hill-climbing)
 python scripts/fig5_correlated_odors.py
+python scripts/fig6_realistic_measurement.py
 ```
 
 `pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The figure scripts write `results/fig1.csv` / `results/fig2.csv` and the PNGs under `figures/`.
@@ -67,6 +73,7 @@ python scripts/fig5_correlated_odors.py
 - The candidate decoder assumes known, uncorrelated candidate odors.
 - Figure 1 reads exact weight depth, which real EM cannot do.
 - EM measurement parameters are placeholders, and dropout is treated as unknown to the decoder.
+- Measurement parameters come from mouse cortical spines (L2/3 pyramidal cells), not fly Kenyon cell synapses.
 - The peeling decoder assumes `η` and the coding level are known, and it over-counts memories.
 - The odor-correlation parameter `rho` is a knob, not calibrated to real odor statistics.
 
