@@ -18,6 +18,13 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 
 ## Results
 
+### Key findings
+
+- Candidate-odor decoding stays near perfect through `K = 80` (mean AUC 0.996), then falls to 0.972 at `K = 160`, 0.792 at `K = 320`, and 0.658 at `K = 640`.
+- A weight floor of 0.2 collapses AUC to ~0.50 by `K = 320`; 50% synapse dropout reaches mean AUC 0.803 at `K = 80` and 0.565 at `K = 160`.
+- Blind reconstruction recovers a single memory at mean centered cosine 0.918 (`K = 1`) but falls to 0.390 at `K = 10`; peeling beats blending at higher load (matched cosine 0.559 vs 0.406 at `K = 10`) while over-counting (found/true 1.40).
+- Correlated odors raise mean KC overlap from 0.050 (`rho = 0`) to 0.870 (`rho = 0.9`); at `K = 80`, mean AUC falls from 0.999 to 0.589.
+
 ![Figure 1: candidate-odor decoding vs number of stored memories](figures/fig1_decoding_vs_memories.png)
 
 *Figure 1.* Mean conditioned AUC over 20 seeds stays near 1.0 through `K = 80` (0.996), then falls to 0.972 at `K = 160`, 0.792 at `K = 320`, and 0.658 at `K = 640`. This is an upper bound: exact weights, known candidate odors, and uncorrelated Uniform[0, 1) odors, with 100 distractors per run.
@@ -25,6 +32,18 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 ![Figure 2: candidate-odor decoding under EM measurement degradation](figures/fig2_measurement_degradation.png)
 
 *Figure 2.* Lognormal noise alone barely changes performance (`sigma = 0.5` and `sigma = 1.0` stay close to perfect at every `K`). A floor of 0.2 collapses AUC to ~0.50 by `K = 320`, and 50% dropout collapses earlier (mean AUC 0.803 at `K = 80`, 0.565 at `K = 160`). These curves are for the current sum-of-drops decoder, which averages noise across 100 KCs; dropout is treated as unknown to the decoder, so the dropout curve is a pessimistic case.
+
+![Figure 3: blind reconstruction from depressed synapses](figures/fig3_blind_reconstruction.png)
+
+*Figure 3.* Blind reconstruction from depressed KC→MBON synapses recovers a single memory at mean centered cosine 0.918 under perfect weights (identical under floor 0.2); at `K = 10` the mean falls to 0.390 as same-valence memories blend. Dropout of 0.5 lowers the `K = 1` mean to 0.872 and the `K = 10` mean to 0.366.
+
+![Figure 4: peeling vs blend reconstruction](figures/fig4_peeling_vs_blend.png)
+
+*Figure 4.* At K=1 the blend is slightly better (0.909 vs 0.885), since there is nothing to separate; from K≥2 peeling is better (0.559 vs 0.406 at K=10, 0.440 vs 0.273 at K=20). Blend found/true falls toward `1/K_c` (1.00 at `K = 1`, 0.22 at `K = 10`, 0.10 at `K = 20`), while peel over-counts (found/true 1.40 at `K = 10`, 1.39 at `K = 20`).
+
+![Figure 5: candidate-odor decoding under correlated odors](figures/fig5_correlated_odors.png)
+
+*Figure 5.* Mixing correlated odors raises mean KC overlap from 0.050 at `rho = 0` to 0.870 at `rho = 0.9`. At `K = 80`, mean conditioned AUC falls from 0.999 (`rho = 0`) to 0.952 (`rho = 0.5`), 0.798 (`rho = 0.75`), and 0.589 (`rho = 0.9`).
 
 ## How to run
 
@@ -45,10 +64,13 @@ python scripts/fig2_measurement_degradation.py
 - The candidate decoder assumes known, uncorrelated candidate odors.
 - Figure 1 reads exact weight depth, which real EM cannot do.
 - EM measurement parameters are placeholders, and dropout is treated as unknown to the decoder.
+- The peeling decoder assumes `η` and the coding level are known, and it over-counts memories.
+- The odor-correlation parameter `rho` is a knob, not calibrated to real odor statistics.
 
 ## Roadmap
 
-- Blind decoder (no candidate list; recover odors from depressed synapses via `J`)
-- Correlated odors
+- [x] Blind decoder (no candidate list; recover odors from depressed synapses via `J`)
+- [x] Peeling decoder (unmix same-valence memories)
+- [x] Correlated odors
 - Real FlyWire / hemibrain mushroom body wiring
 - Preprint
