@@ -8,13 +8,13 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 
 ## Approach
 
-**Circuit.** Projection neurons (`N_PN = 50`) send a binary random projection `J` to Kenyon cells (`N_KC = 2000`), with exactly `c = 6` PN inputs per KC. An odor is a nonnegative random vector over PNs; KC activity is top-`f` k-winners-take-all (`f = 0.05`), a stand-in for APL feedback. Two MBONs (approach, avoid) read out KC activity via weights `W` initialized to 1; valence is `W[avoid]·k − W[approach]·k`.
+**Circuit.** Projection neurons (`N_PN = 50`) send a binary random projection `J` to Kenyon cells (`N_KC = 2000`), with exactly `c = 6` PN inputs per KC. An odor is a nonnegative random vector over PNs; KC activity is top-`f` k-winners-take-all (`f = 0.05`), a stand-in for APL feedback. Two MBONs (approach, avoid) read out KC activity via weights `W` initialized to 1; valence is `W[avoid]·k − W[approach]·k`. Figures 7 and 8 replace J with real hemibrain wiring (113 PNs, 1,750 KCs, variable in-degree; see below).
 
 **Learning rule.** Dopamine-gated three-factor depression: when an odor is paired with punishment, active KC→approach weights are multiplied by `(1 − η)` (`η = 0.8`); reward depresses the avoid compartment instead. `K` random odors are trained with random valence; additional unconditioned distractors serve as negatives.
 
 **Decoder.** The candidate-odor decoder is given `J`, trained `W`, and a list of candidate odors. It re-encodes each odor, scores the max drop in MBON drive versus naive weights of 1 across compartments, and predicts valence from which compartment dropped more. Metrics are conditioned ROC-AUC and valence accuracy.
 
-**Measurement model.** Observable EM weights are produced by `degrade`: multiplicative log-normal size-to-weight noise (`sigma`), a lower floor on observable weight, and random synapse dropout (missed synapses replaced by naive 1.0). Conditions are applied one at a time to the true `W`.
+**Measurement model.** Observable EM weights are produced by `degrade`: multiplicative log-normal size-to-weight noise (`sigma`), a lower floor on observable weight, and random synapse dropout (missed synapses replaced by naive 1.0). Conditions are applied one at a time to the true `W`. Figure 6 adds a binary-state model (degrade_binary): depressed synapses read as one size state and naive synapses as another (size ratio 0.224), plus lognormal noise and optional missed synapses.
 
 ## Results
 
@@ -24,7 +24,8 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 - A weight floor of 0.2 collapses AUC to ~0.50 by `K = 320`; 50% synapse dropout reaches mean AUC 0.803 at `K = 80` and 0.565 at `K = 160`.
 - Blind reconstruction recovers a single memory at mean centered cosine 0.918 (`K = 1`) but falls to 0.390 at `K = 10`; peeling beats blending at higher load (matched cosine 0.559 vs 0.406 at `K = 10`) while over-counting (found/true 1.40).
 - Correlated odors raise mean KC overlap from 0.050 (`rho = 0`) to 0.870 (`rho = 0.9`); at `K = 80`, mean AUC falls from 0.999 to 0.589.
-- If synapses are observed only as a binary state plus noise, decoding collapses much earlier than with graded weights.
+- If synapses are observed only as a binary state plus noise (Dorkenwald et al. 2022 parameters), mean AUC falls to 0.652 at K = 160 (0.568 with 11% missed synapses), while continuous noise of the same size stays at 0.963.
+- With real hemibrain PN→KC wiring, raw summed KC input makes codes overlap heavily (0.397 vs about 0.05 expected) and lowers AUC at K = 160 to 0.737; per-KC input normalization restores it (0.978 with degree normalization). A degree-matched random null behaves the same, so the effect comes from unequal KC in-degree, not from the specific real connections.
 
 ![Figure 1: candidate-odor decoding vs number of stored memories](figures/fig1_decoding_vs_memories.png)
 
@@ -50,6 +51,18 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 
 *Figure 6.* Continuous lognormal noise (`sigma = 0.52`) stays close to perfect weights (mean AUC 0.996 at `K = 80`, 0.963 at `K = 160`, 0.783 at `K = 320`). Binary depressed/naive synapses collapse earlier (mean AUC 0.652 at `K = 160` without dropout; 0.568 with dropout 0.11), near chance by `K = 320` (0.504 and 0.491).
 
+### Real hemibrain wiring
+
+Wiring comes from hemibrain v1.2.1 via neuPrint (1,919 KCs and 113 uniglomerular PNs fetched; 1,750 KCs after dropping 169 with no PN input at `min_synapses=3`; mean 5.6 PN partners per KC).
+
+![Figure 7: candidate-odor decoding with real vs degree-matched PN→KC wiring](figures/fig7_real_vs_random_wiring.png)
+
+*Figure 7.* Mean conditioned AUC over 20 seeds for real hemibrain wiring (`min_synapses=3`) is 0.859 at `K = 80`, 0.737 at `K = 160`, 0.649 at `K = 320`, and 0.575 at `K = 640`; the degree-matched random null is 0.886, 0.752, 0.646, and 0.584 at those loads, and real wiring at `min_synapses=5` is 0.853, 0.724, 0.629, and 0.564. Mean pairwise KC-code overlap is 0.397 for real wiring and 0.401 for the degree-matched random null, both without input normalization.
+
+![Figure 8: candidate-odor decoding under KC input normalization](figures/fig8_input_normalization.png)
+
+*Figure 8.* For real wiring, mean AUC at `K = 160` / `K = 320` is 0.737 / 0.649 with no normalization, 0.978 / 0.823 with degree normalization, and 0.945 / 0.765 with z-score; the degree-matched null is 0.752 / 0.646, 0.991 / 0.849, and 0.969 / 0.797 at the same loads. KC-code overlap is 0.397 vs 0.401 without normalization, about 0.10 with degree normalization, and about 0.05 with z-score.
+
 ## How to run
 
 ```bash
@@ -61,9 +74,13 @@ python scripts/fig3_blind_reconstruction.py
 python scripts/fig4_peeling_vs_blend.py        # several minutes (hill-climbing)
 python scripts/fig5_correlated_odors.py
 python scripts/fig6_realistic_measurement.py
+python scripts/fetch_hemibrain_pn_kc.py        # needs NEUPRINT_TOKEN
+python scripts/inspect_real_wiring.py
+python scripts/fig7_real_vs_random_wiring.py
+python scripts/fig8_input_normalization.py
 ```
 
-`pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The figure scripts write `results/fig1.csv` / `results/fig2.csv` and the PNGs under `figures/`.
+`pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The figure scripts write `results/fig1.csv` through `results/fig8.csv` and the PNGs under `figures/`. `scripts/fetch_hemibrain_pn_kc.py` also needs `neuprint-python` and writes `data/hemibrain_pn_kc.npz`; `scripts/inspect_real_wiring.py` writes `results/real_wiring_stats.csv`.
 
 ## Known limitations
 
@@ -72,15 +89,20 @@ python scripts/fig6_realistic_measurement.py
 - Depression compounds multiplicatively on repeated hits, so weight depth carries shared-KC information that may help or hurt decoding.
 - The candidate decoder assumes known, uncorrelated candidate odors.
 - Figure 1 reads exact weight depth, which real EM cannot do.
-- EM measurement parameters are placeholders, and dropout is treated as unknown to the decoder.
+- Figure 2 parameters are placeholders (Figure 6 uses literature values), and dropout is treated as unknown to the decoder.
 - Measurement parameters come from mouse cortical spines (L2/3 pyramidal cells), not fly Kenyon cell synapses.
 - The peeling decoder assumes `η` and the coding level are known, and it over-counts memories.
 - The odor-correlation parameter `rho` is a knob, not calibrated to real odor statistics.
+- Only PN→KC wiring is real so far; KC→MBON weights are still modeled.
+- Input normalization is idealized.
+- Odors are independent per PN, not organized by glomerulus.
 
 ## Roadmap
 
 - [x] Blind decoder (no candidate list; recover odors from depressed synapses via `J`)
 - [x] Peeling decoder (unmix same-valence memories)
 - [x] Correlated odors
-- Real FlyWire / hemibrain mushroom body wiring
-- Preprint
+- [x] Real hemibrain PN→KC wiring (Figures 7–8)
+- [ ] Odors organized by glomerulus (PNs of the same glomerulus share input)
+- [ ] Real KC→MBON wiring
+- [ ] Preprint
