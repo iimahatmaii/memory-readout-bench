@@ -124,28 +124,92 @@ def n_active_kcs(n_kc: int = N_KC, f: float = F) -> int:
     return int(round(f * n_kc))
 
 
+# Fixed seed for z-score reference odors inside ``encode_odors`` when stats
+# are not supplied by the caller.
+_ZSCORE_REF_SEED = 12345
+_ZSCORE_N_REF = 2000
+
+NORMALIZE_NONE = "none"
+NORMALIZE_DEGREE = "degree"
+NORMALIZE_ZSCORE = "zscore"
+_NORMALIZE_OPTIONS = (NORMALIZE_NONE, NORMALIZE_DEGREE, NORMALIZE_ZSCORE)
+
+
+def kc_input_stats(
+    J: np.ndarray,
+    n_ref: int,
+    rng: np.random.Generator | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Per-KC mean and SD of raw PN-sum drive over reference random odors.
+
+    Biologically: before comparing KCs for k-WTA, each cell's input distribution
+    under typical PN activity can be estimated once from the wiring. Mean and
+    SD then convert a new odor's drive into a within-KC z-score so high-degree
+    KCs are not systematically preferred.
+
+    Parameters
+    ----------
+    J : PN→KC weights, shape (n_kc, n_pn).
+    n_ref : number of Uniform[0, 1) reference odors used to estimate stats.
+    rng : seeded NumPy Generator; required for reproducibility.
+
+    Returns
+    -------
+    mean, std : arrays of shape (n_kc,). Std is 0 for KCs with no variance
+        (including zero-partner rows).
+    """
+    if rng is None:
+        raise ValueError("rng (np.random.Generator) must be provided explicitly")
+    if n_ref < 1:
+        raise ValueError(f"n_ref must be >= 1, got {n_ref}")
+
+    n_pn = J.shape[1]
+    ref_odors = sample_odors(n_ref, n_pn=n_pn, rng=rng)
+    # Raw summed drive: (n_ref, n_kc)
+    drive = ref_odors @ J.T
+    mean = drive.mean(axis=0)
+    std = drive.std(axis=0)
+    return mean, std
+
+
 def encode_odors(
     J: np.ndarray,
     odors: np.ndarray,
     f: float = F,
+    normalize: str = NORMALIZE_NONE,
+    ref_mean: np.ndarray | None = None,
+    ref_std: np.ndarray | None = None,
 ) -> np.ndarray:
     """Map odor PN patterns to sparse binary KC population codes via k-WTA.
 
     Biologically: KC membrane drive is the weighted sum of PN inputs (``J @ odor``);
-    global inhibition (APL stand-in) keeps only the top ``round(f * N_KC)`` KCs
-    active. The resulting binary vector ``k(odor)`` is the sparse odor code.
+    optional per-KC normalization can remove the bias of unequal claw counts
+    before global inhibition (APL stand-in) keeps only the top
+    ``round(f * N_KC)`` KCs active. The resulting binary vector ``k(odor)`` is
+    the sparse odor code.
 
     Parameters
     ----------
     J : PN→KC weights, shape (n_kc, n_pn).
     odors : PN activity patterns, shape (n_pn,) or (n_odors, n_pn).
     f : target KC coding level (fraction active).
+    normalize : ``"none"`` (raw sum, default), ``"degree"`` (divide by PN
+        partner count), or ``"zscore"`` (subtract per-KC mean, divide by SD
+        from reference odors). Zero-partner or zero-SD KCs get drive 0.
+    ref_mean, ref_std : optional precomputed per-KC stats from
+        ``kc_input_stats`` for ``normalize="zscore"``. If omitted, computed
+        once from 2000 reference odors with fixed seed 12345.
 
     Returns
     -------
     k : binary KC codes, shape (n_kc,) for a single odor or (n_odors, n_kc)
         for a batch. Exactly ``round(f * n_kc)`` ones per odor.
     """
+    if normalize not in _NORMALIZE_OPTIONS:
+        raise ValueError(
+            f"normalize must be one of {_NORMALIZE_OPTIONS}, got {normalize!r}"
+        )
+
     single = odors.ndim == 1
     if single:
         odors = odors[np.newaxis, :]
@@ -157,6 +221,29 @@ def encode_odors(
 
     # Drive: (n_odors, n_kc)
     drive = odors @ J.T
+
+    if normalize == NORMALIZE_DEGREE:
+        degrees = (J > 0.0).sum(axis=1).astype(float)  # (n_kc,)
+        safe = degrees > 0.0
+        drive[:, safe] = drive[:, safe] / degrees[safe]
+        drive[:, ~safe] = 0.0
+    elif normalize == NORMALIZE_ZSCORE:
+        if ref_mean is None or ref_std is None:
+            ref_mean, ref_std = kc_input_stats(
+                J,
+                n_ref=_ZSCORE_N_REF,
+                rng=np.random.default_rng(_ZSCORE_REF_SEED),
+            )
+        ref_mean = np.asarray(ref_mean, dtype=float).ravel()
+        ref_std = np.asarray(ref_std, dtype=float).ravel()
+        if ref_mean.shape != (n_kc,) or ref_std.shape != (n_kc,):
+            raise ValueError(
+                f"ref_mean/ref_std must have shape ({n_kc},), "
+                f"got {ref_mean.shape}, {ref_std.shape}"
+            )
+        safe = ref_std > 0.0
+        drive[:, safe] = (drive[:, safe] - ref_mean[safe]) / ref_std[safe]
+        drive[:, ~safe] = 0.0
 
     # For each odor, keep the k_winners largest drives (ties broken by larger index
     # via a stable secondary key so the active set is deterministic).

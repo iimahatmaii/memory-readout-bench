@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from mrb.circuit import F, encode_odors, n_active_kcs
+from mrb.circuit import F, NORMALIZE_NONE, encode_odors, n_active_kcs
 from mrb.learning import APPROACH, AVOID, ETA, PUNISH, REWARD
 
 # Default k-WTA count at project scale (round(0.05 * 2000) = 100).
@@ -47,6 +47,7 @@ def candidate_odor_decode(
     J: np.ndarray,
     candidates: np.ndarray | list[np.ndarray],
     f: float = F,
+    normalize: str = NORMALIZE_NONE,
 ) -> tuple[np.ndarray, list[str]]:
     """Score candidate odors by overlap of their KC codes with depressed synapses.
 
@@ -65,6 +66,8 @@ def candidate_odor_decode(
     candidates : odor PN patterns, shape (n_candidates, n_pn), or a list of
         length-``n_pn`` vectors.
     f : KC coding level passed to ``encode_odors``.
+    normalize : KC input normalization passed to ``encode_odors`` (must match
+        the scheme used during training).
 
     Returns
     -------
@@ -80,7 +83,7 @@ def candidate_odor_decode(
     if odors.ndim != 2:
         raise ValueError(f"candidates must be 1D or 2D, got shape {odors.shape}")
 
-    k = encode_odors(J, odors, f=f)  # (n_candidates, n_kc)
+    k = encode_odors(J, odors, f=f, normalize=normalize)  # (n_candidates, n_kc)
     # Drop vs naive W=1: sum_i k_i * (1 - W[row, i]) = ||k||_1 - W[row]·k
     k_sum = k.sum(axis=1)
     drop_approach = k_sum - k @ W[APPROACH]

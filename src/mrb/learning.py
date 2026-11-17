@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from mrb.circuit import F, N_KC, encode_odors, sample_odors
+from mrb.circuit import (
+    F,
+    N_KC,
+    NORMALIZE_NONE,
+    NORMALIZE_ZSCORE,
+    encode_odors,
+    kc_input_stats,
+    sample_odors,
+)
 
 # Row indices of W: approach MBON vs avoid MBON (PROJECT_SPEC).
 APPROACH = 0
@@ -97,6 +105,7 @@ def train_memories(
     rng: np.random.Generator | None = None,
     eta: float = ETA,
     f: float = F,
+    normalize: str = NORMALIZE_NONE,
 ) -> tuple[np.ndarray, list[tuple[np.ndarray, str]]]:
     """Train K random odor memories with random punish/reward valence.
 
@@ -111,6 +120,7 @@ def train_memories(
     rng : seeded NumPy Generator for odors and valence draws.
     eta : depression strength passed to ``apply_depression``.
     f : KC coding level for ``encode_odors``.
+    normalize : KC input normalization passed to ``encode_odors``.
 
     Returns
     -------
@@ -129,11 +139,20 @@ def train_memories(
     if n_memories == 0:
         return W, memories
 
+    # Z-score stats depend only on J; compute once per wiring, not per odor.
+    ref_mean = ref_std = None
+    if normalize == NORMALIZE_ZSCORE:
+        ref_mean, ref_std = kc_input_stats(
+            J, n_ref=2000, rng=np.random.default_rng(12345)
+        )
+
     odors = sample_odors(n_memories, n_pn=n_pn, rng=rng)
     for i in range(n_memories):
         valence = str(rng.choice([PUNISH, REWARD]))
         odor = odors[i]
-        k = encode_odors(J, odor, f=f)
+        k = encode_odors(
+            J, odor, f=f, normalize=normalize, ref_mean=ref_mean, ref_std=ref_std
+        )
         W = apply_depression(W, k, valence, eta=eta)
         memories.append((odor, valence))
 
