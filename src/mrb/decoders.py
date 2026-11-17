@@ -4,8 +4,42 @@ from __future__ import annotations
 
 import numpy as np
 
-from mrb.circuit import F, encode_odors
-from mrb.learning import APPROACH, AVOID, PUNISH, REWARD
+from mrb.circuit import F, encode_odors, n_active_kcs
+from mrb.learning import APPROACH, AVOID, ETA, PUNISH, REWARD
+
+# Default k-WTA count at project scale (round(0.05 * 2000) = 100).
+_DEFAULT_TOP_K = 100
+
+
+def top_k_kc_code(J: np.ndarray, odor: np.ndarray, k: int = _DEFAULT_TOP_K) -> np.ndarray:
+    """Binary KC code from the top-``k`` KCs by drive, via ``np.argpartition``.
+
+    Biologically: same sparse coding as ``encode_odors`` (APL-like k-WTA), but
+    uses argpartition for speed inside peel hill-climbing. For continuous random
+    odors ties are negligible, so the active set matches ``encode_odors``.
+
+    Parameters
+    ----------
+    J : PN→KC connectivity, shape (n_kc, n_pn).
+    odor : PN activity pattern, shape (n_pn,).
+    k : number of winning KCs (default 100 = round(f · N_KC) at project scale).
+
+    Returns
+    -------
+    code : binary vector of shape (n_kc,) with exactly ``k`` ones (or fewer if
+        ``k > n_kc``).
+    """
+    odor = np.asarray(odor, dtype=float).ravel()
+    drive = J @ odor
+    n_kc = drive.shape[0]
+    k_eff = min(k, n_kc)
+    if k_eff < 1:
+        return np.zeros(n_kc, dtype=float)
+    # Largest k_eff drives: unsorted indices in the last k_eff positions.
+    winners = np.argpartition(drive, -k_eff)[-k_eff:]
+    code = np.zeros(n_kc, dtype=float)
+    code[winners] = 1.0
+    return code
 
 
 def candidate_odor_decode(
@@ -96,3 +130,106 @@ def blind_decode(
         else:
             estimates[valence] = J[depressed].mean(axis=0)
     return estimates
+
+
+def peel_decode(
+    W: np.ndarray,
+    J: np.ndarray,
+    eta: float = ETA,
+    threshold: float = 0.5,
+    max_memories: int = 20,
+    n_starts: int = 6,
+    n_iters: int = 400,
+    min_score: float = 25.0,
+    rng: np.random.Generator | None = None,
+) -> dict[str, list[np.ndarray]]:
+    """Peel successive odor estimates from a blend of depressed KC→MBON weights.
+
+    Biologically: when several memories depress the same MBON compartment, the
+    depressed KC set is a union (blend). Peeling finds one odor whose sparse KC
+    code explains the current drop, then undoes one depression event at those
+    KCs (``W ← min(W / (1-η), 1)``) and repeats — recovering memories one at a
+    time without candidate odors. Approach-row depression → punishment;
+    avoid-row → reward. ``W`` is never mutated.
+
+    Parameters
+    ----------
+    W : observed KC→MBON weights, shape (2, n_kc). Row 0 = approach, row 1 =
+        avoid.
+    J : PN→KC connectivity, shape (n_kc, n_pn).
+    eta : depression strength used during learning (for the peel undo step).
+    threshold : synapses below this value count as currently depressed.
+    max_memories : maximum peels per compartment.
+    n_starts : random restarts of the odor hill-climb per peel.
+    n_iters : hill-climb proposals per start.
+    min_score : stop peeling a compartment when the best start scores below
+        this (``score = drop · k(o)``).
+    rng : seeded NumPy Generator; required.
+
+    Returns
+    -------
+    estimates : ``{"punish": [...], "reward": [...]}``. Each list holds PN-space
+        odor estimates of shape ``(n_pn,)`` in peel order.
+    """
+    if rng is None:
+        raise ValueError("rng (np.random.Generator) must be provided explicitly")
+    if not (0.0 < eta < 1.0):
+        raise ValueError(f"eta must be in (0, 1) for peel undo, got {eta}")
+
+    n_kc, n_pn = J.shape
+    top_k = n_active_kcs(n_kc, F)
+    n_perturb = max(1, int(round(0.3 * n_pn)))
+
+    out: dict[str, list[np.ndarray]] = {PUNISH: [], REWARD: []}
+
+    for valence, row in ((PUNISH, APPROACH), (REWARD, AVOID)):
+        Wr = np.asarray(W[row], dtype=float).copy()
+        found: list[np.ndarray] = []
+
+        for _ in range(max_memories):
+            depressed = np.flatnonzero(Wr < threshold)
+            if depressed.size < 20:
+                break
+
+            drop = 1.0 - Wr
+
+            def score(o: np.ndarray) -> float:
+                return float(drop @ top_k_kc_code(J, o, k=top_k))
+
+            best_o: np.ndarray | None = None
+            best_s = -np.inf
+
+            for _start in range(n_starts):
+                n_sample = min(30, depressed.size)
+                subset = rng.choice(depressed, size=n_sample, replace=False)
+                o = J[subset].mean(axis=0) + rng.normal(0.0, 0.02, size=n_pn)
+                o = np.maximum(o, 0.0)
+                s = score(o)
+
+                for _it in range(n_iters):
+                    o2 = o.copy()
+                    idx = rng.choice(n_pn, size=n_perturb, replace=False)
+                    o2[idx] += rng.normal(0.0, 0.05, size=n_perturb)
+                    o2 = np.maximum(o2, 0.0)
+                    s2 = score(o2)
+                    if s2 >= s:
+                        o = o2
+                        s = s2
+
+                if s > best_s:
+                    best_s = s
+                    best_o = o
+
+            assert best_o is not None
+            if best_s < min_score:
+                break
+
+            code = top_k_kc_code(J, best_o, k=top_k)
+            active = code > 0
+            # Undo one multiplicative depression event at the recovered KCs.
+            Wr[active] = np.minimum(Wr[active] / (1.0 - eta), 1.0)
+            found.append(best_o)
+
+        out[valence] = found
+
+    return out

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 from sklearn.metrics import roc_auc_score
 
 
@@ -131,3 +132,66 @@ def rank_percentile(
         1 for d in distractors if centered_cosine(estimate, d) < sim_true
     )
     return n_lower / distractors.shape[0]
+
+
+def matched_cosine(
+    estimates: np.ndarray | list[np.ndarray],
+    true_odors: np.ndarray | list[np.ndarray],
+) -> float:
+    """Optimal bipartite match of estimates to true odors, mean centered cosine.
+
+    Biologically: a peel decoder returns an unordered list of recovered PN
+    patterns that should be paired to ground-truth conditioned odors. We build
+    the matrix of centered cosines, solve the linear assignment problem, and
+    average over the number of true odors so unmatched truths contribute 0.
+
+    Parameters
+    ----------
+    estimates : reconstructed PN patterns, shape (n_est, n_pn) or a list of
+        length-``n_pn`` vectors.
+    true_odors : ground-truth conditioned odors, shape (n_true, n_pn) or a list.
+
+    Returns
+    -------
+    score : sum of matched centered cosines / ``n_true``. Empty ``true_odors``
+        returns 0.0; empty ``estimates`` with nonempty truths also returns 0.0.
+    """
+    if isinstance(true_odors, list):
+        trues = [np.asarray(t, dtype=float).ravel() for t in true_odors]
+    else:
+        arr_t = np.asarray(true_odors, dtype=float)
+        if arr_t.ndim == 1:
+            trues = [arr_t.ravel()]
+        elif arr_t.ndim == 2:
+            trues = [arr_t[i] for i in range(arr_t.shape[0])]
+        else:
+            raise ValueError(f"true_odors must be 1D/2D or list, got {arr_t.shape}")
+
+    n_true = len(trues)
+    if n_true == 0:
+        return 0.0
+
+    if isinstance(estimates, list):
+        ests = [np.asarray(e, dtype=float).ravel() for e in estimates]
+    else:
+        arr_e = np.asarray(estimates, dtype=float)
+        if arr_e.ndim == 1:
+            ests = [arr_e.ravel()]
+        elif arr_e.ndim == 2:
+            ests = [arr_e[i] for i in range(arr_e.shape[0])]
+        else:
+            raise ValueError(f"estimates must be 1D/2D or list, got {arr_e.shape}")
+
+    n_est = len(ests)
+    if n_est == 0:
+        return 0.0
+
+    # Maximize sum of centered cosines ≡ minimize negative cosines.
+    cost = np.empty((n_est, n_true), dtype=float)
+    for i, e in enumerate(ests):
+        for j, t in enumerate(trues):
+            cost[i, j] = -centered_cosine(e, t)
+
+    row_ind, col_ind = linear_sum_assignment(cost)
+    matched_sum = float(-cost[row_ind, col_ind].sum())
+    return matched_sum / n_true
