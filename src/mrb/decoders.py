@@ -58,3 +58,41 @@ def candidate_odor_decode(
         for da, dv in zip(drop_approach, drop_avoid)
     ]
     return scores, predicted_valences
+
+
+def blind_decode(
+    W: np.ndarray,
+    J: np.ndarray,
+    threshold: float = 0.5,
+) -> dict[str, np.ndarray | None]:
+    """Reconstruct conditioned odor PN patterns from depressed KC→MBON weights.
+
+    Biologically: dopamine-gated learning leaves a footprint as depressed
+    synapses onto one MBON compartment. Without candidate odors, we identify
+    the depressed Kenyon cells (``W < threshold``) and back-project through
+    the PN→KC matrix ``J``: the mean of those KC input rows is an estimate of
+    the PN-space odor that drove them. Approach-compartment depression
+    (punishment) and avoid-compartment depression (reward) are decoded
+    separately.
+
+    Parameters
+    ----------
+    W : observed KC→MBON weights, shape (2, n_kc). Row 0 = approach, row 1 =
+        avoid.
+    J : PN→KC connectivity, shape (n_kc, n_pn).
+    threshold : synapses below this value are treated as depressed.
+
+    Returns
+    -------
+    estimates : ``{"punish": array|(None), "reward": array|(None)}``. Each
+        estimate is a PN-space vector of shape ``(n_pn,)``, or ``None`` if that
+        compartment has no depressed synapses.
+    """
+    estimates: dict[str, np.ndarray | None] = {}
+    for valence, row in ((PUNISH, APPROACH), (REWARD, AVOID)):
+        depressed = np.flatnonzero(W[row] < threshold)
+        if depressed.size == 0:
+            estimates[valence] = None
+        else:
+            estimates[valence] = J[depressed].mean(axis=0)
+    return estimates
