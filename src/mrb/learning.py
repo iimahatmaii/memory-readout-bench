@@ -13,6 +13,7 @@ from mrb.circuit import (
     kc_input_stats,
     sample_odors,
 )
+from mrb.odors import sample_glomerular_odors
 
 # Row indices of W: approach MBON vs avoid MBON (PROJECT_SPEC).
 APPROACH = 0
@@ -106,12 +107,15 @@ def train_memories(
     eta: float = ETA,
     f: float = F,
     normalize: str = NORMALIZE_NONE,
+    glomeruli: np.ndarray | None = None,
 ) -> tuple[np.ndarray, list[tuple[np.ndarray, str]]]:
     """Train K random odor memories with random punish/reward valence.
 
     Biologically: each trial pairs an odor (KC sparse code) with a dopamine
     teaching signal. Synapses are updated in sequence; later odors see an
-    already partially depressed weight matrix.
+    already partially depressed weight matrix. By default each PN draws its
+    own Uniform[0, 1) activity. If ``glomeruli`` is given, sister PNs of one
+    glomerulus share a single draw (``sample_glomerular_odors``).
 
     Parameters
     ----------
@@ -121,6 +125,8 @@ def train_memories(
     eta : depression strength passed to ``apply_depression``.
     f : KC coding level for ``encode_odors``.
     normalize : KC input normalization passed to ``encode_odors``.
+    glomeruli : optional glomerulus label per PN column. ``None`` keeps
+        independent PN odors (Figures 1–8).
 
     Returns
     -------
@@ -146,7 +152,15 @@ def train_memories(
             J, n_ref=2000, rng=np.random.default_rng(12345)
         )
 
-    odors = sample_odors(n_memories, n_pn=n_pn, rng=rng)
+    if glomeruli is None:
+        odors = sample_odors(n_memories, n_pn=n_pn, rng=rng)
+    else:
+        labels = np.asarray(glomeruli, dtype=str).ravel()
+        if labels.shape != (n_pn,):
+            raise ValueError(
+                f"glomeruli must have length n_pn={n_pn}, got {labels.shape}"
+            )
+        odors = sample_glomerular_odors(n_memories, labels, rng=rng)
     for i in range(n_memories):
         valence = str(rng.choice([PUNISH, REWARD]))
         odor = odors[i]

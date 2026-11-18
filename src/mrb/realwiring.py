@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -67,3 +68,63 @@ def drop_zero_partner_kcs(J: np.ndarray) -> np.ndarray:
         raise ValueError(f"J must be 2-D (n_kc, n_pn); got shape {J.shape}")
     keep = np.any(J != 0.0, axis=1)
     return J[keep]
+
+
+def load_pn_types(path: str | Path) -> np.ndarray:
+    """Load hemibrain PN type names aligned with columns of ``load_real_J``.
+
+    Biologically: each column of the PN→KC matrix is one uniglomerular
+    projection neuron. neuPrint names it ``{glomerulus}_{lineage}PN``
+    (for example ``DA1_lPN``), which identifies the antennal-lobe glomerulus
+    that neuron innervates.
+
+    Parameters
+    ----------
+    path : path to an ``.npz`` written by ``scripts/fetch_hemibrain_pn_kc.py``,
+        with ``pn_types`` in the same order as ``pn_ids`` and ``counts`` columns.
+
+    Returns
+    -------
+    pn_types : string array of length n_pn.
+    """
+    data = np.load(path)
+    if "pn_types" not in data:
+        raise KeyError(
+            f"{path} has no 'pn_types'. Re-run scripts/fetch_hemibrain_pn_kc.py "
+            "so PN type names are saved in the same order as pn_ids."
+        )
+    pn_types = np.asarray(data["pn_types"], dtype=str).ravel()
+    if "pn_ids" in data and len(pn_types) != len(np.asarray(data["pn_ids"]).ravel()):
+        raise ValueError(
+            f"pn_types length {len(pn_types)} != pn_ids length "
+            f"{len(np.asarray(data['pn_ids']).ravel())}"
+        )
+    if "counts" in data:
+        n_pn = int(np.asarray(data["counts"]).shape[1])
+        if len(pn_types) != n_pn:
+            raise ValueError(
+                f"pn_types length {len(pn_types)} != counts columns {n_pn}"
+            )
+    return pn_types
+
+
+def pn_glomeruli(pn_types: np.ndarray | Sequence[str]) -> np.ndarray:
+    """Glomerulus of each projection neuron, from its neuPrint type name.
+
+    Biologically: a uniglomerular PN innervates one antennal-lobe glomerulus.
+    Hemibrain type names put that glomerulus before the first underscore and
+    the lineage after it, so ``DA1_lPN`` is glomerulus DA1 and ``VP1d_il2PN``
+    is glomerulus VP1d. Sister PNs of one glomerulus share olfactory receptor
+    input.
+
+    Parameters
+    ----------
+    pn_types : type name per PN, same order as columns of ``J``.
+
+    Returns
+    -------
+    glomeruli : string array, one glomerulus label per PN (the substring
+        before the first underscore; the whole name if there is no underscore).
+    """
+    types = np.asarray(pn_types, dtype=str).ravel()
+    return np.array([name.split("_", 1)[0] for name in types.tolist()], dtype=str)

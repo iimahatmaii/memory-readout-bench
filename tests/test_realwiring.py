@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mrb.realwiring import drop_zero_partner_kcs, load_real_J
+from mrb.realwiring import drop_zero_partner_kcs, load_pn_types, load_real_J, pn_glomeruli
 
 
 def _write_synthetic_npz(tmp_path: Path) -> Path:
@@ -92,6 +92,50 @@ def test_drop_zero_partner_kcs_removes_empty_rows(tmp_path: Path):
     # Synthetic matrix has one all-zero KC row (index 3).
     assert J_kept.shape == (3, 3)
     assert np.all(J_kept.sum(axis=1) > 0)
+
+
+def test_pn_glomeruli_before_first_underscore():
+    """Glomerulus is the type-name prefix: DA1_lPN → DA1, VP1d_il2PN → VP1d."""
+    types = ["DA1_lPN", "VP1d_il2PN", "DA1_adPN", "DL3_vPN"]
+    glomeruli = pn_glomeruli(types)
+    assert list(glomeruli) == ["DA1", "VP1d", "DA1", "DL3"]
+    assert glomeruli.shape == (4,)
+
+
+def test_pn_glomeruli_keeps_name_without_underscore():
+    """A type with no underscore is already a glomerulus label."""
+    assert list(pn_glomeruli(["DA1", "VP1d_il2PN"])) == ["DA1", "VP1d"]
+
+
+def test_load_pn_types_roundtrip_aligned_to_columns(tmp_path: Path):
+    """Saved pn_types reload in pn_ids / counts-column order."""
+    counts = np.zeros((2, 3), dtype=float)
+    pn_ids = np.array([10, 20, 30], dtype=np.int64)
+    pn_types = np.array(["DA1_lPN", "VA1d_adPN", "DA1_vPN"])
+    path = tmp_path / "with_types.npz"
+    np.savez(path, counts=counts, pn_ids=pn_ids, kc_ids=np.array([1, 2]), pn_types=pn_types)
+    loaded = load_pn_types(path)
+    assert list(loaded) == ["DA1_lPN", "VA1d_adPN", "DA1_vPN"]
+    assert list(pn_glomeruli(loaded)) == ["DA1", "VA1d", "DA1"]
+
+
+def test_load_pn_types_missing_key(tmp_path: Path):
+    path = tmp_path / "no_types.npz"
+    np.savez(path, counts=np.zeros((1, 1)), pn_ids=np.array([1]))
+    with pytest.raises(KeyError, match="pn_types"):
+        load_pn_types(path)
+
+
+def test_load_pn_types_rejects_length_mismatch(tmp_path: Path):
+    path = tmp_path / "mismatch.npz"
+    np.savez(
+        path,
+        counts=np.zeros((2, 3)),
+        pn_ids=np.array([1, 2, 3]),
+        pn_types=np.array(["DA1_lPN", "VA1d_adPN"]),
+    )
+    with pytest.raises(ValueError, match="pn_types length"):
+        load_pn_types(path)
 
 
 def test_drop_zero_partner_kcs_after_threshold(tmp_path: Path):

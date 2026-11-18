@@ -84,6 +84,23 @@ def test_behavior_punished_odor_positive_distractors_near_zero():
     assert np.mean(np.abs(v_dist)) < 0.1 * v_cond
 
 
+def test_train_memories_glomerular_odors_share_sister_pn_values():
+    """With glomeruli set, each stored odor is constant across sister PNs."""
+    rng = np.random.default_rng(3)
+    J = build_J(n_kc=20, n_pn=4, c=2, rng=rng)
+    glomeruli = np.array(["DA1", "DA1", "VA1d", "VA1d"])
+    _, memories = train_memories(
+        J, n_memories=6, rng=np.random.default_rng(4), glomeruli=glomeruli
+    )
+    assert len(memories) == 6
+    for odor, valence in memories:
+        assert odor.shape == (4,)
+        assert valence in (PUNISH, REWARD)
+        assert odor[0] == odor[1]
+        assert odor[2] == odor[3]
+        assert odor[0] != odor[2]
+
+
 def test_train_memories_returns_W_and_pairs():
     rng = np.random.default_rng(2)
     J = build_J(rng=rng)

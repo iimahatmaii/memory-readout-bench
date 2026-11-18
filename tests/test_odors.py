@@ -1,9 +1,10 @@
-"""Tests for correlated odor generation."""
+"""Tests for correlated and glomerular odor generation."""
 
 import numpy as np
+import pytest
 
 from mrb.circuit import N_PN, build_J, encode_odors
-from mrb.odors import correlated_odors
+from mrb.odors import correlated_odors, sample_glomerular_odors
 
 
 def _mean_pairwise_kc_overlap(codes: np.ndarray) -> float:
@@ -62,6 +63,46 @@ def test_correlated_odors_same_seed_identical():
     a = correlated_odors(5, rho=0.4, base=base, rng=np.random.default_rng(42))
     b = correlated_odors(5, rho=0.4, base=base, rng=np.random.default_rng(42))
     assert np.array_equal(a, b)
+
+
+def test_glomerular_odors_same_glomerulus_identical():
+    """PNs that share a glomerulus receive the same Uniform[0, 1) value."""
+    glomeruli = np.array(["DA1", "VP1d", "DA1", "VP1d", "DL1"])
+    odors = sample_glomerular_odors(25, glomeruli, rng=np.random.default_rng(7))
+    assert odors.shape == (25, 5)
+    assert np.all(odors >= 0.0)
+    assert np.all(odors < 1.0)
+    # Sister PNs: columns 0 and 2 are DA1; columns 1 and 3 are VP1d.
+    assert np.array_equal(odors[:, 0], odors[:, 2])
+    assert np.array_equal(odors[:, 1], odors[:, 3])
+    # Distinct glomeruli are separate draws.
+    assert not np.array_equal(odors[:, 0], odors[:, 1])
+    assert not np.array_equal(odors[:, 0], odors[:, 4])
+    assert not np.array_equal(odors[:, 1], odors[:, 4])
+
+
+def test_glomerular_odors_one_uniform_per_sorted_glomerulus():
+    """Each odor draws one value per glomerulus, in sorted-label order."""
+    glomeruli = np.array(["VP1d", "DA1", "VP1d"])
+    odors = sample_glomerular_odors(4, glomeruli, rng=np.random.default_rng(11))
+    # np.unique sorts labels: column 0 of the draw is DA1, column 1 is VP1d.
+    values = np.random.default_rng(11).random((4, 2))
+    expected = np.column_stack([values[:, 1], values[:, 0], values[:, 1]])
+    assert np.array_equal(odors, expected)
+    assert np.array_equal(odors[:, 0], odors[:, 2])
+
+
+def test_glomerular_odors_same_seed_identical():
+    """Same seed and glomerulus labels reproduce the same odor matrix."""
+    glomeruli = np.array(["A", "B", "A"])
+    a = sample_glomerular_odors(5, glomeruli, rng=np.random.default_rng(1))
+    b = sample_glomerular_odors(5, glomeruli, rng=np.random.default_rng(1))
+    assert np.array_equal(a, b)
+
+
+def test_glomerular_odors_requires_rng():
+    with pytest.raises(ValueError):
+        sample_glomerular_odors(2, np.array(["DA1", "VA1d"]), rng=None)
 
 
 def test_correlated_odors_higher_rho_higher_kc_overlap():
