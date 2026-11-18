@@ -8,7 +8,7 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 
 ## Approach
 
-**Circuit.** Projection neurons (`N_PN = 50`) send a binary random projection `J` to Kenyon cells (`N_KC = 2000`), with exactly `c = 6` PN inputs per KC. An odor is a nonnegative random vector over PNs; KC activity is top-`f` k-winners-take-all (`f = 0.05`), a stand-in for APL feedback. Two MBONs (approach, avoid) read out KC activity via weights `W` initialized to 1; valence is `W[avoid]·k − W[approach]·k`. Figures 7 and 8 replace J with real hemibrain wiring (113 PNs, 1,750 KCs, variable in-degree; see below).
+**Circuit.** Projection neurons (`N_PN = 50`) send a binary random projection `J` to Kenyon cells (`N_KC = 2000`), with exactly `c = 6` PN inputs per KC. An odor is a nonnegative random vector over PNs; KC activity is top-`f` k-winners-take-all (`f = 0.05`), a stand-in for APL feedback. Two MBONs (approach, avoid) read out KC activity via weights `W` initialized to 1; valence is `W[avoid]·k − W[approach]·k`. Figures 7–9 replace J with real hemibrain wiring (113 PNs, 1,750 KCs, variable in-degree; see below).
 
 **Learning rule.** Dopamine-gated three-factor depression: when an odor is paired with punishment, active KC→approach weights are multiplied by `(1 − η)` (`η = 0.8`); reward depresses the avoid compartment instead. `K` random odors are trained with random valence; additional unconditioned distractors serve as negatives.
 
@@ -25,7 +25,7 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 - Blind reconstruction recovers a single memory at mean centered cosine 0.918 (`K = 1`) but falls to 0.390 at `K = 10`; peeling beats blending at higher load (matched cosine 0.559 vs 0.406 at `K = 10`) while over-counting (found/true 1.40).
 - Correlated odors raise mean KC overlap from 0.050 (`rho = 0`) to 0.870 (`rho = 0.9`); at `K = 80`, mean AUC falls from 0.999 to 0.589.
 - If synapses are observed only as a binary state plus noise (Dorkenwald et al. 2022 parameters), mean AUC falls to 0.652 at K = 160 (0.568 with 11% missed synapses), while continuous noise of the same size stays at 0.963.
-- With real hemibrain PN→KC wiring, raw summed KC input makes codes overlap heavily (0.397 vs about 0.05 expected) and lowers AUC at K = 160 to 0.737; per-KC input normalization restores it (0.978 with degree normalization). A degree-matched random null behaves the same, so the effect comes from unequal KC in-degree, not from the specific real connections.
+- With real hemibrain PN→KC wiring, raw summed KC input makes codes overlap heavily (0.397 vs about 0.05 expected) and lowers AUC at K = 160 to 0.737; per-KC input normalization restores it (0.978 with degree normalization). A degree-matched random null behaves almost the same (the paired analysis shows a small deficit for real wiring, so this is not proof the wiring is random), so the large drop comes from unequal KC in-degree, not from the specific real connections.
 
 ![Figure 1: candidate-odor decoding vs number of stored memories](figures/fig1_decoding_vs_memories.png)
 
@@ -63,6 +63,14 @@ Wiring comes from hemibrain v1.2.1 via neuPrint (1,919 KCs and 113 uniglomerular
 
 *Figure 8.* For real wiring, mean AUC at `K = 160` / `K = 320` is 0.737 / 0.649 with no normalization, 0.978 / 0.823 with degree normalization, and 0.945 / 0.765 with z-score; the degree-matched null is 0.752 / 0.646, 0.991 / 0.849, and 0.969 / 0.797 at the same loads. KC-code overlap is 0.397 vs 0.401 without normalization, about 0.10 with degree normalization, and about 0.05 with z-score.
 
+### Glomerular odors
+
+![Figure 9: candidate-odor decoding with glomerular odors](figures/fig9_glomerular_odors.png)
+
+*Figure 9.* With one odor value shared by the PNs of a glomerulus, mean conditioned AUC over 20 seeds for real wiring at `K = 160` / `K = 320` is 0.715 / 0.617 with no normalization and 0.965 / 0.825 with degree normalization; the degree-matched null is 0.699 / 0.618 and 0.974 / 0.828 at those loads. At `K = 80` / `K = 640` the real-wiring means are 0.845 / 0.572 with no normalization and 0.997 / 0.646 with degree normalization; the degree-matched null is 0.843 / 0.567 and 0.999 / 0.656 at those loads.
+
+Paired by seed (n = 20), the 95% t-interval on 19 degrees of freedom for the mean real-minus-degree-matched conditioned AUC at `K` = 40, 80, 160, 320, and 640 includes zero for every Figure 9 cell (largest absolute mean 0.016 at `K = 160` with no normalization) and excludes zero for six Figure 8 cells, all with real wiring lower: -0.026 at `K = 80` with no normalization, -0.003, -0.013, and -0.027 at `K = 80`, 160, and 320 with degree normalization, and -0.025 and -0.032 at `K = 160` and 320 with z-score (`results/paired_real_vs_null.csv`).
+
 ## How to run
 
 ```bash
@@ -74,13 +82,15 @@ python scripts/fig3_blind_reconstruction.py
 python scripts/fig4_peeling_vs_blend.py        # several minutes (hill-climbing)
 python scripts/fig5_correlated_odors.py
 python scripts/fig6_realistic_measurement.py
-python scripts/fetch_hemibrain_pn_kc.py        # needs NEUPRINT_TOKEN
+python scripts/fetch_hemibrain_pn_kc.py        # needs NEUPRINT_TOKEN; saves PN type names
 python scripts/inspect_real_wiring.py
 python scripts/fig7_real_vs_random_wiring.py
 python scripts/fig8_input_normalization.py
+python scripts/fig9_glomerular_odors.py        # needs pn_types from the fetch above
+python scripts/paired_real_vs_null.py          # reads results/fig8.csv and results/fig9.csv
 ```
 
-`pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The figure scripts write `results/fig1.csv` through `results/fig8.csv` and the PNGs under `figures/`. `scripts/fetch_hemibrain_pn_kc.py` also needs `neuprint-python` and writes `data/hemibrain_pn_kc.npz`; `scripts/inspect_real_wiring.py` writes `results/real_wiring_stats.csv`.
+`pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The figure scripts write `results/fig1.csv` through `results/fig9.csv` and the PNGs under `figures/`. `scripts/paired_real_vs_null.py` reads `results/fig8.csv` and `results/fig9.csv` and writes `results/paired_real_vs_null.csv`. `scripts/fetch_hemibrain_pn_kc.py` also needs `neuprint-python` and writes `data/hemibrain_pn_kc.npz` (synapse counts, body IDs, and PN type names aligned to `pn_ids`); `scripts/inspect_real_wiring.py` writes `results/real_wiring_stats.csv`. Figure 9 needs a fresh fetch if an older npz has no `pn_types` array.
 
 ## Known limitations
 
@@ -95,7 +105,8 @@ python scripts/fig8_input_normalization.py
 - The odor-correlation parameter `rho` is a knob, not calibrated to real odor statistics.
 - Only PN→KC wiring is real so far; KC→MBON weights are still modeled.
 - Input normalization is idealized.
-- Odors are independent per PN, not organized by glomerulus.
+- Figures 1–8 draw an independent value per PN; Figure 9 uses one value per glomerulus; real odors are correlated across glomeruli
+- Real and degree-matched wiring give similar results in this readout. With independent per-PN odors real wiring scores slightly lower (about 0.01–0.03 AUC at K = 160–320 with normalization); with glomerular odors the difference is not detectable at 20 seeds. This does not show the wiring is random.
 
 ## Roadmap
 
@@ -103,6 +114,6 @@ python scripts/fig8_input_normalization.py
 - [x] Peeling decoder (unmix same-valence memories)
 - [x] Correlated odors
 - [x] Real hemibrain PN→KC wiring (Figures 7–8)
-- [ ] Odors organized by glomerulus (PNs of the same glomerulus share input)
+- [x] Odors organized by glomerulus (Figure 9)
 - [ ] Real KC→MBON wiring
 - [ ] Preprint
