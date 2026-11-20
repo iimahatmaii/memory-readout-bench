@@ -223,3 +223,4 @@ __marimo__/
 .streamlit/secrets.toml
 
 results/fig12_scores.csv
+results/fig13_scores.csv
