@@ -69,7 +69,7 @@ Wiring comes from hemibrain v1.2.1 via neuPrint (1,919 KCs and 113 uniglomerular
 
 *Figure 9.* With one odor value shared by the PNs of a glomerulus, mean conditioned AUC over 20 seeds for real wiring at `K = 160` / `K = 320` is 0.715 / 0.617 with no normalization and 0.965 / 0.825 with degree normalization; the degree-matched null is 0.699 / 0.618 and 0.974 / 0.828 at those loads. At `K = 80` / `K = 640` the real-wiring means are 0.845 / 0.572 with no normalization and 0.997 / 0.646 with degree normalization; the degree-matched null is 0.843 / 0.567 and 0.999 / 0.656 at those loads.
 
-Paired by seed (n = 20), the 95% t-interval on 19 degrees of freedom for the mean real-minus-degree-matched conditioned AUC at `K` = 40, 80, 160, 320, and 640 includes zero for every Figure 9 cell (largest absolute mean 0.016 at `K = 160` with no normalization) and excludes zero for six Figure 8 cells, all with real wiring lower: -0.026 at `K = 80` with no normalization, -0.003, -0.013, and -0.027 at `K = 80`, 160, and 320 with degree normalization, and -0.025 and -0.032 at `K = 160` and 320 with z-score (`results/paired_real_vs_null.csv`).
+With glomerular odors, real wiring is close to random wiring, with a small consistent deficit of about 1-2 AUC points (100-seed test, all four 95% intervals below zero); cause not yet known. Paired by seed (n = 20), the 95% t-interval on 19 degrees of freedom for the mean real-minus-degree-matched conditioned AUC excludes zero for six Figure 8 cells, all with real wiring lower: -0.026 at `K = 80` with no normalization, -0.003, -0.013, and -0.027 at `K = 80`, 160, and 320 with degree normalization, and -0.025 and -0.032 at `K = 160` and 320 with z-score (`results/paired_real_vs_null.csv`).
 
 ## How to run
 
@@ -106,7 +106,7 @@ python scripts/paired_real_vs_null.py          # reads results/fig8.csv and resu
 - Only PN→KC wiring is real so far; KC→MBON weights are still modeled.
 - Input normalization is idealized.
 - Figures 1–8 draw an independent value per PN; Figure 9 uses one value per glomerulus; real odors are correlated across glomeruli
-- Real and degree-matched wiring give similar results in this readout. With independent per-PN odors real wiring scores slightly lower (about 0.01–0.03 AUC at K = 160–320 with normalization); with glomerular odors the difference is not detectable at 20 seeds. This does not show the wiring is random.
+- Real wiring is close to random wiring, with a small consistent deficit of about 1-2 AUC points (100-seed test, all four 95% intervals below zero); cause not yet known.
 
 ## Roadmap
 

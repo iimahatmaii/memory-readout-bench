@@ -3,13 +3,16 @@
 Same wiring and K sweep as Figure 8, restricted to normalize in {none, degree}:
 real hemibrain J (min_synapses=3, zero-partner KCs dropped) and its
 degree-matched random control. Each odor draws one Uniform[0, 1) value per
-glomerulus, shared by all PNs of that glomerulus. Saves results/fig9.csv and
-figures/fig9_glomerular_odors.png.
+glomerulus, shared by all PNs of that glomerulus. With no CLI arguments,
+saves results/fig9.csv and figures/fig9_glomerular_odors.png. Custom sweeps
+write only to ``--out`` and skip the figure (never overwrite the defaults).
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -30,7 +33,9 @@ from mrb.realwiring import drop_zero_partner_kcs, load_pn_types, load_real_J, pn
 
 # Match Figures 1, 7, and 8.
 K_VALUES = [1, 2, 5, 10, 20, 40, 80, 160, 320, 640]
-SEEDS = list(range(20))
+SEED_START = 0
+N_SEEDS = 20
+SEEDS = list(range(SEED_START, SEED_START + N_SEEDS))
 N_DISTRACTORS = 100
 N_OVERLAP_ODORS = 100
 
@@ -47,7 +52,6 @@ RESULTS_CSV = REPO_ROOT / "results" / "fig9.csv"
 FIGURE_PNG = REPO_ROOT / "figures" / "fig9_glomerular_odors.png"
 
 FIELDNAMES = ["wiring", "normalize", "K", "seed", "conditioned_auc"]
-
 
 def mean_partners_per_kc(J: np.ndarray) -> float:
     """Mean number of PN partners per Kenyon cell (binary in-degree).
@@ -359,8 +363,83 @@ def plot_fig9(
     plt.close(fig)
 
 
-def main() -> None:
-    """Print glomerulus counts and KC overlap, then write CSV and figure."""
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse CLI options for a custom Figure 9 sweep.
+
+    Biologically: these knobs select which animals (seeds), memory loads (K),
+    and KC-drive normalizations to score without changing the glomerular odor
+    model. Empty ``argv`` keeps the published default sweep.
+
+    Parameters
+    ----------
+    argv : argument tokens without the program name; ``None`` uses ``sys.argv[1:]``.
+
+    Returns
+    -------
+    args : namespace with seed_start, n_seeds, k_values, normalize, out, and
+        ``customized`` (True iff any CLI option was supplied).
+    """
+    parser = argparse.ArgumentParser(
+        description=(
+            "Figure 9: candidate-odor AUC vs K with glomerular odors. "
+            "No arguments writes results/fig9.csv and the PNG. Any option "
+            "requires --out, writes only that CSV, and skips the figure."
+        )
+    )
+    parser.add_argument(
+        "--seed-start",
+        type=int,
+        default=SEED_START,
+        help=f"first RNG seed (default: {SEED_START})",
+    )
+    parser.add_argument(
+        "--n-seeds",
+        type=int,
+        default=N_SEEDS,
+        help=f"number of consecutive seeds (default: {N_SEEDS})",
+    )
+    parser.add_argument(
+        "--k-values",
+        type=int,
+        nargs="+",
+        default=None,
+        help=f"memory loads K to sweep (default: {K_VALUES})",
+    )
+    parser.add_argument(
+        "--normalize",
+        nargs="+",
+        choices=NORMALIZE_NAMES,
+        default=None,
+        help=f"normalization modes (default: {NORMALIZE_NAMES})",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="CSV path (required when any option is given; default mode uses "
+        f"{RESULTS_CSV})",
+    )
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    args = parser.parse_args(tokens)
+    args.customized = len(tokens) > 0
+    if args.k_values is None:
+        args.k_values = list(K_VALUES)
+    if args.normalize is None:
+        args.normalize = list(NORMALIZE_NAMES)
+    if args.n_seeds < 1:
+        parser.error("--n-seeds must be >= 1")
+    if args.customized and args.out is None:
+        parser.error("--out is required when any option is given")
+    if not args.customized:
+        args.out = RESULTS_CSV
+    return args
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Print glomerulus counts and KC overlap, then write CSV (and figure)."""
+    args = parse_args(argv)
+    seeds = list(range(args.seed_start, args.seed_start + args.n_seeds))
+
     pn_types = load_pn_types(NPZ_PATH)
     glomeruli = pn_glomeruli(pn_types)
     print_glomerulus_counts(glomeruli)
@@ -371,11 +450,19 @@ def main() -> None:
             f"({len(glomeruli)} labels, {templates[WIRING_REAL_MIN3].shape[1]} PNs)"
         )
     print_condition_stats(templates, glomeruli)
-    rows = run_sweep(templates, glomeruli)
-    save_results(rows, RESULTS_CSV)
-    print(f"Wrote {RESULTS_CSV}")
-    plot_fig9(rows, FIGURE_PNG)
-    print(f"Wrote {FIGURE_PNG}")
+    rows = run_sweep(
+        templates,
+        glomeruli,
+        k_values=args.k_values,
+        seeds=seeds,
+        normalize_names=args.normalize,
+    )
+    out_csv = Path(args.out)
+    save_results(rows, out_csv)
+    print(f"Wrote {out_csv}")
+    if not args.customized:
+        plot_fig9(rows, FIGURE_PNG)
+        print(f"Wrote {FIGURE_PNG}")
 
 
 if __name__ == "__main__":
