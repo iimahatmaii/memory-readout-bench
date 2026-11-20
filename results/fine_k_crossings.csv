@@ -1,0 +1,5 @@
+wiring,threshold,crossing_K,boot_low,boot_high
+real_min3,0.99,109.2758753211,106.4332562574,113.6160396702
+real_min3,0.98,137.1458891479,134.5658494506,140.8820748879
+degree_matched,0.99,133.4475605071,130.2246859598,136.7398094110
+degree_matched,0.98,not reached,not reached,not reached
