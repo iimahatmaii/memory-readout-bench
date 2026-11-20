@@ -171,3 +171,150 @@ def train_memories(
         memories.append((odor, valence))
 
     return W, memories
+
+
+def init_W_channels(W0: np.ndarray) -> np.ndarray:
+    """Copy anatomical KC→MBON channel weights as the naive matrix.
+
+    Biologically: real MBON channels do not start at weight 1. Each row is one
+    MBON type's synapse counts from the Kenyon cells. Learning only depresses
+    this matrix; the copy is the untrained state.
+
+    Parameters
+    ----------
+    W0 : synapse-count weights, shape (n_channels, n_kc).
+
+    Returns
+    -------
+    W : float array, same shape as ``W0``, not aliased to the input.
+    """
+    W0 = np.asarray(W0, dtype=float)
+    if W0.ndim != 2:
+        raise ValueError(f"W0 must be 2-D (n_channels, n_kc), got shape {W0.shape}")
+    return W0.copy()
+
+
+def apply_depression_channel(
+    W: np.ndarray,
+    k: np.ndarray,
+    channel: int,
+    eta: float = ETA,
+) -> np.ndarray:
+    """Depress one MBON channel at the Kenyon cells active for this odor.
+
+    Biologically: one dopamine compartment is the teaching signal for this
+    memory. Only that channel's KC synapses change:
+    ``W[channel, i] *= (1 - eta)`` for each active KC ``i``. Other channels
+    are left as they were. ``W`` is not modified in place.
+
+    Parameters
+    ----------
+    W : KC→MBON weights, shape (n_channels, n_kc).
+    k : binary KC code, shape (n_kc,).
+    channel : row index of the channel that receives the teaching signal.
+    eta : fractional depression per pairing in (0, 1].
+
+    Returns
+    -------
+    W_new : updated weights, same shape as ``W``.
+    """
+    W = np.asarray(W, dtype=float)
+    if W.ndim != 2:
+        raise ValueError(f"W must be 2-D, got shape {W.shape}")
+    if not (0.0 < eta <= 1.0):
+        raise ValueError(f"eta must be in (0, 1], got {eta}")
+    n_channels, n_kc = W.shape
+    channel_i = int(channel)
+    if channel_i < 0 or channel_i >= n_channels:
+        raise ValueError(
+            f"channel must be in [0, {n_channels}), got {channel}"
+        )
+    k = np.asarray(k, dtype=float).ravel()
+    if k.shape != (n_kc,):
+        raise ValueError(f"k must have shape ({n_kc},), got {k.shape}")
+
+    W_new = W.copy()
+    active = k > 0.0
+    W_new[channel_i, active] *= 1.0 - eta
+    return W_new
+
+
+def train_memories_channels(
+    J: np.ndarray,
+    n_memories: int,
+    W0: np.ndarray,
+    rng: np.random.Generator | None = None,
+    eta: float = ETA,
+    f: float = F,
+    normalize: str = NORMALIZE_NONE,
+    glomeruli: np.ndarray | None = None,
+) -> tuple[np.ndarray, list[tuple[np.ndarray, int]]]:
+    """Train K odors, each depressing one randomly chosen MBON channel.
+
+    Biologically: each trial pairs an odor's KC code with dopamine in a single
+    compartment. The compartment index is drawn uniformly with replacement, so
+    the memory's valence is that channel index rather than punish versus reward.
+    Weights start at the anatomical counts ``W0``.
+
+    Parameters
+    ----------
+    J : PN→KC connectivity, shape (n_kc, n_pn).
+    n_memories : number of conditioned odors K.
+    W0 : naive channel weights, shape (n_channels, n_kc), columns aligned with
+        rows of ``J``.
+    rng : seeded NumPy Generator for odors and channel draws.
+    eta : depression strength passed to ``apply_depression_channel``.
+    f : KC coding level for ``encode_odors``.
+    normalize : KC input normalization passed to ``encode_odors``.
+    glomeruli : optional glomerulus label per PN column. ``None`` draws
+        independent PN odors.
+
+    Returns
+    -------
+    W : weights after all K pairings, shape (n_channels, n_kc).
+    memories : list of (odor PN pattern, channel index) in training order.
+    """
+    if rng is None:
+        raise ValueError("rng (np.random.Generator) must be provided explicitly")
+    if n_memories < 0:
+        raise ValueError(f"n_memories must be >= 0, got {n_memories}")
+
+    n_kc, n_pn = J.shape
+    W = init_W_channels(W0)
+    if W.shape[1] != n_kc:
+        raise ValueError(
+            f"W0 columns {W.shape[1]} != J rows {n_kc}"
+        )
+    memories: list[tuple[np.ndarray, int]] = []
+    if n_memories == 0 or W.shape[0] == 0:
+        if n_memories > 0 and W.shape[0] == 0:
+            raise ValueError("W0 has no channels to assign")
+        return W, memories
+
+    ref_mean = ref_std = None
+    if normalize == NORMALIZE_ZSCORE:
+        ref_mean, ref_std = kc_input_stats(
+            J, n_ref=2000, rng=np.random.default_rng(12345)
+        )
+
+    if glomeruli is None:
+        odors = sample_odors(n_memories, n_pn=n_pn, rng=rng)
+    else:
+        labels = np.asarray(glomeruli, dtype=str).ravel()
+        if labels.shape != (n_pn,):
+            raise ValueError(
+                f"glomeruli must have length n_pn={n_pn}, got {labels.shape}"
+            )
+        odors = sample_glomerular_odors(n_memories, labels, rng=rng)
+
+    n_channels = W.shape[0]
+    for i in range(n_memories):
+        channel = int(rng.integers(0, n_channels))
+        odor = odors[i]
+        k = encode_odors(
+            J, odor, f=f, normalize=normalize, ref_mean=ref_mean, ref_std=ref_std
+        )
+        W = apply_depression_channel(W, k, channel, eta=eta)
+        memories.append((odor, channel))
+
+    return W, memories

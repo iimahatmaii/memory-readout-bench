@@ -236,3 +236,63 @@ def peel_decode(
         out[valence] = found
 
     return out
+
+
+def candidate_odor_decode_channels(
+    W: np.ndarray,
+    W0: np.ndarray,
+    J: np.ndarray,
+    candidates: np.ndarray | list[np.ndarray],
+    f: float = F,
+    normalize: str = NORMALIZE_NONE,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Score candidate odors by the largest fractional drop across MBON channels.
+
+    Biologically: a memory depresses one MBON type's synapses at the KCs that
+    fired. For channel ``m`` the fractional drop is
+    ``1 - (k @ W[m]) / (k @ W0[m])``, the fraction of that channel's naive
+    drive that learning removed. If the odor's active KCs have no synapses
+    onto the channel (``k @ W0[m] == 0``), the drop is 0. The odor score is
+    the max over channels; the predicted channel is the argmax.
+
+    Parameters
+    ----------
+    W : trained KC→MBON weights, shape (n_channels, n_kc).
+    W0 : naive anatomical weights, same shape as ``W``.
+    J : PN→KC connectivity, shape (n_kc, n_pn).
+    candidates : odor PN patterns, shape (n_candidates, n_pn) or one odor.
+    f : KC coding level passed to ``encode_odors``.
+    normalize : KC input normalization passed to ``encode_odors``.
+
+    Returns
+    -------
+    scores : array of shape (n_candidates,). Max fractional drop over channels.
+    pred_channel : int array of shape (n_candidates,). Argmax channel index.
+    """
+    odors = np.asarray(candidates, dtype=float)
+    if odors.ndim == 1:
+        odors = odors[np.newaxis, :]
+    if odors.ndim != 2:
+        raise ValueError(f"candidates must be 1D or 2D, got shape {odors.shape}")
+
+    W = np.asarray(W, dtype=float)
+    W0 = np.asarray(W0, dtype=float)
+    if W.shape != W0.shape or W.ndim != 2:
+        raise ValueError(
+            f"W and W0 must share shape (n_channels, n_kc), got {W.shape} and {W0.shape}"
+        )
+    if W.shape[1] != J.shape[0]:
+        raise ValueError(
+            f"W columns {W.shape[1]} != J rows {J.shape[0]}"
+        )
+
+    k = encode_odors(J, odors, f=f, normalize=normalize)  # (n_candidates, n_kc)
+    drive = k @ W.T
+    drive0 = k @ W0.T
+    frac = np.zeros_like(drive)
+    connected = drive0 != 0.0
+    frac[connected] = 1.0 - drive[connected] / drive0[connected]
+
+    scores = frac.max(axis=1)
+    pred_channel = np.argmax(frac, axis=1).astype(int)
+    return scores, pred_channel
