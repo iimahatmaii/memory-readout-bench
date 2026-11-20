@@ -115,3 +115,77 @@ def degrade_binary(
         W_obs[missed] = 1.0
 
     return W_obs
+
+
+def degrade_binary_channels(
+    W: np.ndarray,
+    W0: np.ndarray,
+    rng: np.random.Generator | None = None,
+    sigma: float = 0.52,
+    ratio: float = 0.2,
+    dropout: float = 0.0,
+) -> np.ndarray:
+    """Binary-then-noisy EM observation of anatomical KC→MBON channels.
+
+    Biologically: each channel's naive weight is the synapse count ``W0``.
+    Learning only depresses some of those contacts. EM is modeled as seeing
+    only two size states — depressed contacts as ``ratio * W0``, untouched
+    contacts as ``W0`` — then multiplicative log-normal size noise and a
+    chance that a contact is missed and filled back in as naive ``W0``.
+    Contacts with ``W0 == 0`` stay exactly 0 (no anatomy to observe).
+    ``W`` and ``W0`` are never modified.
+
+    Operations where ``W0 > 0``: (1) binarize depressed (``W < W0``) to
+    ``ratio * W0`` and naive to ``W0``, (2) multiply by
+    ``exp(sigma · N(0,1))``, (3) restore each entry to ``W0`` with
+    probability ``dropout``.
+
+    Parameters
+    ----------
+    W : true post-learning weights, shape (n_channels, n_kc).
+    W0 : naive anatomical weights, same shape as ``W``.
+    rng : seeded NumPy Generator; required.
+    sigma : scale of log-normal size noise after binarization; 0 skips noise.
+    ratio : relative observed size for depressed contacts (default 0.2 =
+        ``1 - eta`` for the project's depression strength).
+    dropout : probability each entry is unobserved and replaced by ``W0``.
+
+    Returns
+    -------
+    W_obs : observed weights, same shape as ``W``.
+    """
+    if rng is None:
+        raise ValueError("rng (np.random.Generator) must be provided explicitly")
+    if not (0.0 <= dropout <= 1.0):
+        raise ValueError(f"dropout must be in [0, 1], got {dropout}")
+    if sigma < 0.0:
+        raise ValueError(f"sigma must be >= 0, got {sigma}")
+    if ratio < 0.0:
+        raise ValueError(f"ratio must be >= 0, got {ratio}")
+
+    W_arr = np.asarray(W, dtype=float)
+    W0_arr = np.asarray(W0, dtype=float)
+    if W_arr.shape != W0_arr.shape:
+        raise ValueError(
+            f"W and W0 must share shape, got {W_arr.shape} and {W0_arr.shape}"
+        )
+
+    connected = W0_arr > 0.0
+    depressed = connected & (W_arr < W0_arr)
+    W_obs = np.zeros(W_arr.shape, dtype=float)
+    # (1) Binary relative sizes on anatomical contacts only.
+    W_obs[depressed] = ratio * W0_arr[depressed]
+    W_obs[connected & ~depressed] = W0_arr[connected & ~depressed]
+
+    # (2) Multiplicative log-normal size noise (zeros stay zero).
+    if sigma > 0.0:
+        W_obs = W_obs * np.exp(sigma * rng.standard_normal(W_obs.shape))
+        W_obs[~connected] = 0.0
+
+    # (3) Unobserved contacts filled back as naive anatomy.
+    if dropout > 0.0:
+        missed = rng.random(W_obs.shape) < dropout
+        W_obs = W_obs.copy()
+        W_obs[missed] = W0_arr[missed]
+
+    return W_obs
