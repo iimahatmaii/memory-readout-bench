@@ -71,6 +71,24 @@ Wiring comes from hemibrain v1.2.1 via neuPrint (1,919 KCs and 113 uniglomerular
 
 With glomerular odors, real wiring is close to random wiring, with a small consistent deficit of about 1-2 AUC points (100-seed test, all four 95% intervals below zero); cause not yet known. Paired by seed (n = 20), the 95% t-interval on 19 degrees of freedom for the mean real-minus-degree-matched conditioned AUC excludes zero for six Figure 8 cells, all with real wiring lower: -0.026 at `K = 80` with no normalization, -0.003, -0.013, and -0.027 at `K = 80`, 160, and 320 with degree normalization, and -0.025 and -0.032 at `K = 160` and 320 with z-score (`results/paired_real_vs_null.csv`).
 
+### Figures 10 to 13
+
+![Figure 10: real KC-to-MBON wiring](figures/fig10_real_kc_mbon.png)
+
+*Figure 10.* Real KC-to-MBON wiring (36 channels). The fractional-drop decoder loses accuracy as more memories are stored, and per-channel readability shows no positive link to channel coverage.
+
+![Figure 11: binomial-tail vs fractional-drop decoder](figures/fig11_binomial_decoder.png)
+
+*Figure 11.* A binomial-tail decoder beats the fractional-drop decoder at every load, and its per-channel AUC tracks channel coverage (Spearman +0.98 at K=320).
+
+![Figure 12: noisy KC-to-MBON readout](figures/fig12_noisy_readout.png)
+
+*Figure 12.* Noisy readout. The binomial decoder degrades gently with noise. The fractional decoder is fragile, but improves when sizes are reduced to weakened/normal labels.
+
+![Figure 13: unknown starting weights](figures/fig13_unknown_baseline.png)
+
+*Figure 13.* Unknown starting weights. A reference animal with wide individual variation is nearly as good as the true baseline, and with no reference at all the memory is still readable at light loads.
+
 ## How to run
 
 ```bash
