@@ -192,4 +192,17 @@ Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs 
 - [x] EM visibility of depression (Figure 17)
 - [ ] Odor similarity calibrated to measured KC overlap
 - [ ] Figure 17 at the strong end of the measured η (about 0.9)
-- [ ] Route memories to real compartments (DAN-to-compartment
+- [ ] Route memories to real compartments (DAN-to-compartment map)
+- [ ] Model-mismatch tests: compartment-specific η and lifetime, recovery, potentiation, noisy learning
+- [ ] Second animal (FlyWire) as reference animal
+- [ ] Preprint
+
+## References
+
+- Aso, Y., Hattori, D., Yu, Y., et al. (2014). The neuronal architecture of the mushroom body provides a logic for associative learning. eLife 3:e04577.
+- Dorkenwald, S., et al. (2022). Binary and analog variation of synapses between cortical pyramidal neurons. eLife 11:e76120.
+- Goldt, S., Krzakala, F., Zdeborová, L., & Brunel, N. (2023). Bayesian reconstruction of memories stored in neural networks from their connectivity. PLoS Computational Biology 19(1):e1010813.
+- Hige, T., Aso, Y., Modi, M. N., Rubin, G. M., & Turner, G. C. (2015). Heterosynaptic plasticity underlies aversive olfactory learning in Drosophila. Neuron 88:985–998.
+- Li, F., Lindsey, J. W., Marin, E. C., et al. (2020). The connectome of the adult Drosophila mushroom body provides insights into function. eLife 9:e62576.
+- Scheffer, L. K., Xu, C. S., Januszewski, M., et al. (2020). A connectome and analysis of the adult Drosophila central brain. eLife 9:e57443.
+- Yamada, D., Davidson, A. M., & Hige, T. (2024). Cyclic nucleotide-induced bidirectional long-term synaptic plasticity in Drosophila mushroom body. Journal of Physiology 602:2019–2045.
