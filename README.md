@@ -117,6 +117,10 @@ With glomerular odors, real wiring is close to random wiring, with a small consi
 ![Figure 17: how visible must depression be in EM](figures/fig17_visibility.png)
 *Figure 17.* Readability against the fraction v of the depression that is visible in EM (eta = 0.6, 160 memories). Left, graded: every weakened synapse looks partly smaller. Right, all-or-none: each weakening leaves a full mark or none; dashed lines are decoders told v. With exact sizes and known starting weights any visible change suffices; with noise, and especially without starting weights, readability falls steeply as visibility drops.
 
+## Data and attribution
+Wiring comes from the hemibrain connectome v1.2.1 (FlyEM, Janelia Research Campus, with Google Research), accessed through neuPrint. The hemibrain data are licensed under CC-BY 4.0; data/hemibrain_kc_mbon.npz and the other wiring files in data/ are derived from it. If you use them, cite: Scheffer, L. K., Xu, C. S., Januszewski, M., et al. (2020). A connectome and analysis of the adult Drosophila central brain. eLife 9:e57443. https://doi.org/10.7554/eLife.57443
+Fetching the data yourself requires a neuPrint account; scripts read the token from the NEUPRINT_TOKEN environment variable and never store it.
+
 ## How to run
 
 ```bash

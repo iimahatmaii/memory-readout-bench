@@ -1,3 +1,5 @@
+> This is the original week-1 plan (November 2026). The model has since changed substantially; see README.md for the current design.
+
 # memory-readout-bench — Project Spec & Week 1 Plan
 
 **Working title:** *When can a memory be read from wiring? A decodability benchmark on the fly mushroom body*
