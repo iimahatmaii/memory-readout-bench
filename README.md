@@ -140,7 +140,31 @@ python scripts/fig9_glomerular_odors.py        # needs pn_types from the fetch a
 python scripts/paired_real_vs_null.py          # reads results/fig8.csv and results/fig9.csv
 ```
 
-`pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The figure scripts write `results/fig1.csv` through `results/fig9.csv` and the PNGs under `figures/`. `scripts/paired_real_vs_null.py` reads `results/fig8.csv` and `results/fig9.csv` and writes `results/paired_real_vs_null.csv`. `scripts/fetch_hemibrain_pn_kc.py` also needs `neuprint-python` and writes `data/hemibrain_pn_kc.npz` (synapse counts, body IDs, and PN type names aligned to `pn_ids`); `scripts/inspect_real_wiring.py` writes `results/real_wiring_stats.csv`. Figure 9 needs a fresh fetch if an older npz has no `pn_types` array.
+`pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs under `figures/`. `scripts/paired_real_vs_null.py` reads `results/fig8.csv` and `results/fig9.csv` and writes `results/paired_real_vs_null.csv`. `scripts/fetch_hemibrain_pn_kc.py` also needs `neuprint-python` and writes `data/hemibrain_pn_kc.npz` (synapse counts, body IDs, and PN type names aligned to `pn_ids`); `scripts/inspect_real_wiring.py` writes `results/real_wiring_stats.csv`. Figure 9 needs a fresh fetch if an older npz has no `pn_types` array.
+
+Figures 10 to 17 use the real KC→MBON wiring. Run them in this order, because later summaries and identity checks read earlier results. The wiring files are already in `data/`, so the two fetch scripts are only needed to download them again. Times are from one Windows laptop.
+
+```bash
+python scripts/fetch_hemibrain_kc_mbon.py       # optional; needs NEUPRINT_TOKEN
+python scripts/fig10_real_kc_mbon.py
+python scripts/fig10_summary.py
+python scripts/fig11_binomial_decoder.py
+python scripts/fig11_summary.py
+python scripts/fig12_noisy_kc_mbon.py
+python scripts/fig12_summary.py
+python scripts/fig13_unknown_baseline.py
+python scripts/fig13_summary.py
+python scripts/make_figures_10_to_13.py
+python scripts/fig14_stacking_diagnostic.py
+python scripts/fig14_summary.py
+python scripts/fig15_likelihood_decoder.py      # about 40 minutes
+python scripts/fig15_summary.py
+python scripts/fig16_prior_decoder.py           # about 2.5 hours
+python scripts/fig16_summary.py
+python scripts/fig17_visibility.py              # about 3 hours; checks itself against results/fig16_auc.csv
+python scripts/fig17_summary.py
+python scripts/make_figures_14_to_16.py         # also draws Figure 17
+```
 
 ## Known limitations
 
@@ -153,7 +177,7 @@ python scripts/paired_real_vs_null.py          # reads results/fig8.csv and resu
 - Measurement parameters come from mouse cortical spines (L2/3 pyramidal cells), not fly Kenyon cell synapses.
 - The peeling decoder assumes `η` and the coding level are known, and it over-counts memories.
 - The odor-correlation parameter `rho` is a knob, not calibrated to real odor statistics.
-- Only PN→KC wiring is real so far; KC→MBON weights are still modeled.
+- The starting KC→MBON weights are hemibrain synapse counts from an animal with its own life experience, so they are not truly naive.
 - Input normalization is idealized.
 - Figures 1–8 draw an independent value per PN; Figure 9 uses one value per glomerulus; real odors are correlated across glomeruli
 - Real wiring is close to random wiring, with a small consistent deficit of about 1-2 AUC points (100-seed test, all four 95% intervals below zero); cause not yet known.
@@ -169,5 +193,13 @@ python scripts/paired_real_vs_null.py          # reads results/fig8.csv and resu
 - [x] Correlated odors
 - [x] Real hemibrain PN→KC wiring (Figures 7–8)
 - [x] Odors organized by glomerulus (Figure 9)
-- [ ] Real KC→MBON wiring
+- [x] Real KC→MBON wiring (Figures 10–11)
+- [x] Noisy EM readout and unknown starting weights (Figures 12–13)
+- [x] Model-based decoders: hit-count likelihood, fitted baseline, per-KC firing rates (Figures 14–16)
+- [x] EM visibility of depression (Figure 17)
+- [ ] Odor similarity calibrated to measured KC overlap
+- [ ] Figure 17 at the strong end of the measured eta (about 0.9)
+- [ ] Route memories to real compartments (DAN-to-compartment map)
+- [ ] Model-mismatch tests: compartment-specific eta and lifetime, recovery, potentiation, noisy learning
+- [ ] Second animal (FlyWire) as reference animal
 - [ ] Preprint
