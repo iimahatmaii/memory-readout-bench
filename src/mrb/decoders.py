@@ -33,6 +33,10 @@ _R_HI = 0.98
 # One shared start. Starts at 0.05, 0.2, and 0.5 recover the same synthetic
 # r, and three starts put one K=640 seed over the 90 s budget (94.5 s).
 _R_STARTS = (0.2,)
+# Ratios within this relative distance of 1 are treated as an unhit synapse.
+_VISIBLE_STEP_TOL = 1e-9
+# Log-size residual above this means the trial step is not on the observed ladder.
+_STEP_RESID_TOL = 1e-3
 _PRIOR_H_TOL = 1e-8
 _MIN_SYNAPSES_PRIOR = 2
 _SLOPE_DEN_EPS = 1e-8
@@ -369,6 +373,7 @@ def candidate_odor_decode_channels(
     candidates: np.ndarray | list[np.ndarray],
     f: float = F,
     normalize: str = NORMALIZE_NONE,
+    k_active: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Score candidate odors by the largest fractional drop across MBON channels.
 
@@ -385,8 +390,12 @@ def candidate_odor_decode_channels(
     W0 : naive anatomical weights, same shape as ``W``.
     J : PN→KC connectivity, shape (n_kc, n_pn).
     candidates : odor PN patterns, shape (n_candidates, n_pn) or one odor.
+        Ignored when ``k_active`` is given, except for the candidate count.
     f : KC coding level passed to ``encode_odors``.
     normalize : KC input normalization passed to ``encode_odors``.
+    k_active : optional precomputed binary KC codes, shape (n_candidates, n_kc)
+        or (n_kc,). When given, encoding is skipped. Same codes as
+        ``encode_odors`` on these candidates.
 
     Returns
     -------
@@ -410,7 +419,16 @@ def candidate_odor_decode_channels(
             f"W columns {W.shape[1]} != J rows {J.shape[0]}"
         )
 
-    k = encode_odors(J, odors, f=f, normalize=normalize)  # (n_candidates, n_kc)
+    if k_active is None:
+        k = encode_odors(J, odors, f=f, normalize=normalize)
+    else:
+        k = np.asarray(k_active, dtype=float)
+        if k.ndim == 1:
+            k = k[np.newaxis, :]
+        if k.shape != (odors.shape[0], W.shape[1]):
+            raise ValueError(
+                f"k_active must have shape {(odors.shape[0], W.shape[1])}, got {k.shape}"
+            )
     drive = k @ W.T
     drive0 = k @ W0.T
     frac = np.zeros_like(drive)
@@ -1641,6 +1659,31 @@ def _scores_from_llr(
     return scores, pred
 
 
+def _apply_hit_visibility(
+    raw0: np.ndarray,
+    raw1: np.ndarray,
+    hit_visibility: float | None,
+    floor: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Alternative and null log probabilities after optional hit thinning.
+
+    Biologically: ``hit_visibility`` is the probability that the candidate
+    odor's own pairing is visible. ``None`` and 1 leave the alternative as
+    one extra visible hit. Smaller values mix that alternative with the
+    null, because the extra hit may have left no structural trace.
+    """
+    ll0 = np.maximum(np.asarray(raw0, dtype=float), float(floor))
+    if hit_visibility is None or float(hit_visibility) == 1.0:
+        return np.maximum(np.asarray(raw1, dtype=float), float(floor)), ll0
+    v = float(hit_visibility)
+    if v == 0.0:
+        return ll0.copy(), ll0
+    raw0_arr = np.asarray(raw0, dtype=float)
+    raw1_arr = np.asarray(raw1, dtype=float)
+    mixed = np.logaddexp(np.log1p(-v) + raw0_arr, np.log(v) + raw1_arr)
+    return np.maximum(mixed, float(floor)), ll0
+
+
 def _score_prior_llr(
     packed: list[dict[str, object] | None],
     usable: list[dict[str, object]],
@@ -1653,6 +1696,7 @@ def _score_prior_llr(
     dropout: float,
     llr_floor: float,
     n_kc: int,
+    hit_visibility: float | None = None,
 ) -> np.ndarray:
     """Per-synapse log-likelihood ratio under the fitted prior emission."""
     n_channels = len(packed)
@@ -1693,8 +1737,9 @@ def _score_prior_llr(
         log1 = _log_emit_continuous(
             y, counts + 1.0, float(mu[m]), float(tau[m]), slope, dropout
         )
-        ll0 = np.maximum(logsumexp(log0 + log_pois, axis=1), floor)
-        ll1 = np.maximum(logsumexp(log1 + log_pois, axis=1), floor)
+        raw0 = logsumexp(log0 + log_pois, axis=1)
+        raw1 = logsumexp(log1 + log_pois, axis=1)
+        ll1, ll0 = _apply_hit_visibility(raw0, raw1, hit_visibility, floor)
         row = np.zeros(n_kc, dtype=float)
         row[np.asarray(ch["idx"], dtype=int)] = ll1 - ll0
         llr[m] = row
@@ -1713,6 +1758,7 @@ def _point_mass_decode(
     rates: str,
     p: np.ndarray | None,
     llr_floor: float,
+    hit_visibility: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Figure 15 decoder when every synapse in a channel shares one known size.
 
@@ -1728,15 +1774,26 @@ def _point_mass_decode(
     p_pass = p if rates == _RATES_KC else None
     if kind == _KIND_CONTINUOUS:
         eta = 1.0 - float(r)
-        scores, pred, _ = candidate_odor_decode_channels_likelihood(
-            W_obs,
-            W0_hat,
-            k_active,
-            kind=_KIND_CONTINUOUS,
-            eta=eta,
-            llr_floor=llr_floor,
-            p=p_pass,
-        )
+        if hit_visibility is None or float(hit_visibility) == 1.0:
+            scores, pred, _ = candidate_odor_decode_channels_likelihood(
+                W_obs,
+                W0_hat,
+                k_active,
+                kind=_KIND_CONTINUOUS,
+                eta=eta,
+                llr_floor=llr_floor,
+                p=p_pass,
+            )
+        else:
+            scores, pred = _score_exact_thinned(
+                W_obs,
+                W0_hat,
+                k_active,
+                p_pass,
+                float(r),
+                float(hit_visibility),
+                llr_floor,
+            )
     else:
         scores, pred, _ = candidate_odor_decode_channels_likelihood(
             W_obs,
@@ -1770,6 +1827,8 @@ def candidate_odor_decode_channels_likelihood_prior(
     fixed_lam: np.ndarray | float | None = None,
     fixed_r: float | None = None,
     llr_floor: float = LLR_FLOOR,
+    r_starts: tuple[float, ...] | None = None,
+    hit_visibility: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, dict[str, object]]:
     """Score odors after integrating out an unknown per-channel baseline.
 
@@ -1812,6 +1871,12 @@ def candidate_odor_decode_channels_likelihood_prior(
     fixed_mu, fixed_tau, fixed_lam, fixed_r : optional parameters that skip
         EM. ``fixed_r`` is the continuous multiplier. Labels use ``ratio``.
     llr_floor : clamp for a log probability, default ``log(1e-12)``.
+    r_starts : continuous EM starts for the shared multiplier. Default is the
+        single Figure 16 start. Figure 17 passes several starts and keeps
+        the best likelihood.
+    hit_visibility : if set, the candidate's own hit is visible with this
+        probability. ``None`` and 1 use one extra visible hit. Continuous
+        readouts only.
 
     Returns
     -------
@@ -1830,6 +1895,15 @@ def candidate_odor_decode_channels_likelihood_prior(
         raise ValueError(f"dropout must be in [0, 1], got {dropout}")
     if kind == _KIND_LABELS and ratio <= 0.0:
         raise ValueError(f"ratio must be > 0, got {ratio}")
+    if hit_visibility is not None:
+        if kind != _KIND_CONTINUOUS:
+            raise ValueError("hit_visibility is only defined for continuous readouts")
+        if not (0.0 <= float(hit_visibility) <= 1.0):
+            raise ValueError(f"hit_visibility must be in [0, 1], got {hit_visibility}")
+    if r_starts is None:
+        r_starts = _R_STARTS
+    if len(tuple(r_starts)) < 1:
+        raise ValueError("r_starts must contain at least one value")
     W = np.asarray(W_obs, dtype=float)
     if W.ndim != 2:
         raise ValueError(f"W_obs must be 2-D, got shape {W.shape}")
@@ -1912,7 +1986,7 @@ def candidate_odor_decode_channels_likelihood_prior(
             raise ValueError("continuous point mass requires r in (0, 1)")
         scores, pred = _point_mass_decode(
             W, packed, usable, k, kind, mu, float(r) if kind == _KIND_CONTINUOUS else 0.2,
-            ratio, rates, p, llr_floor,
+            ratio, rates, p, llr_floor, hit_visibility,
         )
         info = {
             "mu": mu,
@@ -1932,7 +2006,7 @@ def candidate_odor_decode_channels_likelihood_prior(
                 lam,
                 float(dropout),
                 update_location=(mode == _MODE_FIT),
-                r_starts=_R_STARTS,
+                r_starts=tuple(r_starts),
             )
         else:
             fitted = _fit_labels(
@@ -1962,6 +2036,7 @@ def candidate_odor_decode_channels_likelihood_prior(
         float(dropout),
         llr_floor,
         n_kc,
+        hit_visibility,
     )
     scores, pred = _scores_from_llr(llr, k)
     info = {
@@ -1972,4 +2047,363 @@ def candidate_odor_decode_channels_likelihood_prior(
         "loglik": loglik,
     }
     return scores, pred, info
+
+
+def _score_exact_thinned(
+    W_obs: np.ndarray,
+    W0_hat: np.ndarray,
+    k_active: np.ndarray,
+    p: np.ndarray | None,
+    r: float,
+    hit_visibility: float,
+    llr_floor: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Integer-hit LLR when the candidate hit is visible with probability v.
+
+    Biologically: exact sizes recover the visible hit count. The null is a
+    Poisson count. The alternative keeps the candidate's extra hit with
+    probability ``hit_visibility`` and otherwise matches the null.
+    """
+    v = float(hit_visibility)
+    if not (0.0 <= v < 1.0):
+        raise ValueError(f"thinned exact score expects v in [0, 1), got {hit_visibility}")
+    eta = 1.0 - float(r)
+    h_hat = continuous_hit_hat(W_obs, W0_hat, eta)
+    W0_arr = np.asarray(W0_hat, dtype=float)
+    k = np.asarray(k_active, dtype=float)
+    if k.ndim == 1:
+        k = k[np.newaxis, :]
+    n_channels, n_kc = W0_arr.shape
+    connected = W0_arr > 0.0
+    llr = np.zeros((n_channels, n_kc), dtype=float)
+    floor = float(llr_floor)
+    log_keep = float(np.log(v)) if v > 0.0 else float("-inf")
+    log_drop = float(np.log1p(-v))
+    for m in range(n_channels):
+        mask = connected[m]
+        if not np.any(mask):
+            continue
+        mode_w, weights = _kc_rate_weights(p, mask)
+        if mode_w == "skip":
+            continue
+        h_m = np.asarray(h_hat[m, mask], dtype=float)
+        if mode_w == "equal":
+            lam = estimate_lambda_mle_continuous(h_m)
+            log_p0 = _log_poisson_pmf(h_m, lam)
+            log_shift = np.full(h_m.shape, -np.inf, dtype=float)
+            pos = h_m >= 1.0
+            if np.any(pos):
+                log_shift[pos] = _log_poisson_pmf(h_m[pos] - 1.0, lam)
+        else:
+            assert weights is not None
+            lam = _lambda_from_hit_counts(h_m, weights)
+            rho = lam * weights
+            log_p0 = _log_poisson_pmf_vec(h_m, rho)
+            log_shift = np.full(h_m.shape, -np.inf, dtype=float)
+            pos = h_m >= 1.0
+            if np.any(pos):
+                log_shift[pos] = _log_poisson_pmf_vec(h_m[pos] - 1.0, rho[pos])
+        if v == 0.0:
+            log_p1 = log_p0
+        else:
+            log_p1 = np.logaddexp(log_drop + log_p0, log_keep + log_shift)
+        log_p0 = np.where(np.isfinite(log_p0), log_p0, floor)
+        log_p1 = np.where(np.isfinite(log_p1), log_p1, floor)
+        row = np.zeros(n_kc, dtype=float)
+        row[mask] = log_p1 - log_p0
+        llr[m] = row
+    active = (k > 0.0).astype(float)
+    channel_scores = active @ llr.T
+    scores = channel_scores.max(axis=1)
+    pred = np.argmax(channel_scores, axis=1).astype(int)
+    return scores, pred
+
+
+def largest_visible_step(
+    W_obs: np.ndarray,
+    W0: np.ndarray,
+    rel_tol: float = _VISIBLE_STEP_TOL,
+) -> float | None:
+    """Largest observed ``W / W0`` strictly below 1, clipped to the fit range.
+
+    Biologically: one visible hit multiplies a synapse by the per-hit factor,
+    and further hits multiply again. The mildest ratio still below the naive
+    weight is that single-hit step. A smaller ratio is a multi-hit step.
+    Ratios within ``rel_tol`` of 1 are treated as unhit and ignored.
+
+    Parameters
+    ----------
+    W_obs : observed weights, shape (n_channels, n_kc).
+    W0 : naive weights, same shape.
+    rel_tol : relative distance from 1 at which a ratio still counts as naive.
+
+    Returns
+    -------
+    step : the clipped ratio, or ``None`` when every anatomical contact is naive.
+    """
+    W_arr = np.asarray(W_obs, dtype=float)
+    W0_arr = np.asarray(W0, dtype=float)
+    if W_arr.shape != W0_arr.shape:
+        raise ValueError("W_obs and W0 must share shape")
+    if not (0.0 <= float(rel_tol) < 1.0):
+        raise ValueError(f"rel_tol must be in [0, 1), got {rel_tol}")
+    connected = W0_arr > 0.0
+    if not np.any(connected):
+        return None
+    ratio = W_arr[connected] / W0_arr[connected]
+    below = np.isfinite(ratio) & (ratio > 0.0) & (ratio < 1.0 - float(rel_tol))
+    if not np.any(below):
+        return None
+    return _clip_r(float(np.max(ratio[below])))
+
+
+def known_w0_r_starts(
+    W_obs: np.ndarray,
+    W0: np.ndarray,
+    base: tuple[float, ...] = (0.05, 0.3, 0.6, 0.85),
+) -> tuple[float, ...]:
+    """Base starts plus the single-hit step, for exact weights with known W0.
+
+    Biologically: the largest ratio below 1 is one visible hit. Starting EM
+    there recovers that step even when a multi-hit synapse is smaller.
+    """
+    starts = [float(value) for value in base]
+    step = largest_visible_step(W_obs, W0)
+    if step is None:
+        return tuple(starts)
+    if not any(abs(step - value) <= 1e-6 for value in starts):
+        starts.append(float(step))
+    return tuple(starts)
+
+
+def _fit_r_point_mass(
+    packed: list[dict[str, object] | None],
+    usable: list[dict[str, object]],
+    r_starts: tuple[float, ...],
+) -> dict[str, object]:
+    """Hard-assignment EM for an exact geometric ladder with known naive size.
+
+    Biologically: with no measurement noise the log ratio is ``h log r``.
+    A trial ``r`` is kept only when every contact lands on that ladder.
+    Among those, the Poisson likelihood of the recovered counts picks the start.
+    """
+    n_syn = sum(int(ch["n"]) for ch in usable)
+    best_r = _clip_r(float(r_starts[0]))
+    best_ll = -np.inf
+    for r0 in r_starts:
+        r = _clip_r(float(r0))
+        local_best_r = r
+        local_best_ll = -np.inf
+        for _ in range(_PRIOR_MAX_ITER):
+            log_r = float(np.log(r))
+            num = 0.0
+            den = 0.0
+            ll = 0.0
+            resid = 0.0
+            for ch in usable:
+                y = np.asarray(ch["y"], dtype=float)
+                w = np.asarray(ch["w"], dtype=float)
+                h = np.maximum(np.rint(y / log_r).astype(int), 0)
+                if y.size:
+                    resid = max(resid, float(np.max(np.abs(y - h * log_r))))
+                wsum = float(np.sum(w))
+                lam = _clip_lam(float(np.sum(h)) / wsum) if wsum > 0.0 else _LAM_LO
+                rho = lam * w
+                logp = _log_poisson_pmf_vec(h.astype(float), rho)
+                finite = np.isfinite(logp)
+                if np.any(finite):
+                    ll += float(np.sum(logp[finite]))
+                num += float(np.dot(h, y))
+                den += float(np.dot(h, h))
+            if resid > _STEP_RESID_TOL:
+                ll = -np.inf
+            if ll > local_best_ll:
+                local_best_ll = ll
+                local_best_r = r
+            new_r = r
+            if den >= _SLOPE_DEN_EPS and np.isfinite(num) and np.isfinite(den):
+                new_r = _clip_r(float(np.exp(num / den)))
+            if not np.isfinite(ll):
+                if abs(new_r - r) <= 1e-12:
+                    break
+                r = new_r
+                continue
+            if abs(new_r - r) <= 1e-12 or (ll - local_best_ll) > -1e-8 and abs(
+                ll - local_best_ll
+            ) < _PRIOR_LL_TOL * max(n_syn, 1):
+                # Re-score once at the updated step when it still moves.
+                if abs(new_r - r) > 1e-12:
+                    r = new_r
+                    continue
+                break
+            r = new_r
+        if local_best_ll > best_ll:
+            best_ll = local_best_ll
+            best_r = local_best_r
+    return {"r": float(best_r), "loglik": float(best_ll)}
+
+
+def _pack_known_w0(
+    W_obs: np.ndarray,
+    W0: np.ndarray,
+    p: np.ndarray,
+) -> list[dict[str, object] | None]:
+    """Log ratio to the known naive size, and per-KC firing weights."""
+    W_arr = np.asarray(W_obs, dtype=float)
+    W0_arr = np.asarray(W0, dtype=float)
+    connected = W0_arr > 0.0
+    relative = np.ones(W_arr.shape, dtype=float)
+    relative[connected] = W_arr[connected] / W0_arr[connected]
+    return _pack_prior_channels(relative, connected, p, _RATES_KC)
+
+
+def candidate_odor_decode_channels_known_w0(
+    W_obs: np.ndarray,
+    W0: np.ndarray,
+    k_active: np.ndarray,
+    p: np.ndarray,
+    sigma: float = 0.0,
+    dropout: float = 0.0,
+    r_starts: tuple[float, ...] = (0.05, 0.3, 0.6, 0.85),
+    hit_visibility: float | None = None,
+    fitted: dict[str, object] | None = None,
+    llr_floor: float = LLR_FLOOR,
+) -> tuple[np.ndarray, np.ndarray, dict[str, object]]:
+    """Score odors with known naive counts, fitting the visible per-hit factor.
+
+    Biologically: the decoder is told each contact's naive size and how often
+    each Kenyon cell fires, but not the depression strength or how much of it
+    EM recorded. It fits one multiplier ``r`` shared by every channel.
+    Exact sizes use a point-mass ladder. Noisy sizes use the Figure 16
+    continuous emission with the mean fixed at ``log W0`` and the spread
+    fixed at the microscope scale. ``hit_visibility``, when set, is the
+    probability that the candidate odor's own hit is visible.
+
+    Parameters
+    ----------
+    W_obs : observed weights, shape (n_channels, n_kc).
+    W0 : naive weights, same shape. Values are used.
+    k_active : binary KC codes, shape (n_kc,) or (n_odors, n_kc).
+    p : firing probability per KC, shape (n_kc,).
+    sigma : log-normal measurement scale. 0 with ``dropout`` 0 is exact.
+    dropout : probability a contact is observed with no depression shift.
+    r_starts : EM starts. Exact readout also starts at the single-hit ratio.
+    hit_visibility : optional visibility of the candidate's own hit.
+    fitted : previous return value's info dict. Skips the fit and re-scores.
+    llr_floor : clamp for a log probability.
+
+    Returns
+    -------
+    scores, pred_channel, info
+        ``info`` carries ``r``, ``loglik``, ``lam``, ``mu``, ``tau``, and the
+        packed channels used to score a second visibility without refitting.
+    """
+    if sigma < 0.0:
+        raise ValueError(f"sigma must be >= 0, got {sigma}")
+    if not (0.0 <= float(dropout) <= 1.0):
+        raise ValueError(f"dropout must be in [0, 1], got {dropout}")
+    if sigma == 0.0 and float(dropout) != 0.0:
+        raise ValueError("exact sizes with dropout are not a point-mass ladder")
+    if hit_visibility is not None and not (0.0 <= float(hit_visibility) <= 1.0):
+        raise ValueError(f"hit_visibility must be in [0, 1], got {hit_visibility}")
+    W_arr = np.asarray(W_obs, dtype=float)
+    W0_arr = np.asarray(W0, dtype=float)
+    if W_arr.shape != W0_arr.shape or W_arr.ndim != 2:
+        raise ValueError("W_obs and W0 must share shape (n_channels, n_kc)")
+    n_channels, n_kc = W_arr.shape
+    if np.asarray(p, dtype=float).ravel().shape != (n_kc,):
+        raise ValueError(f"p must have shape ({n_kc},)")
+    exact = sigma == 0.0 and float(dropout) == 0.0
+    if fitted is None:
+        starts = tuple(float(value) for value in r_starts)
+        if len(starts) < 1:
+            raise ValueError("r_starts must contain at least one value")
+        if exact:
+            starts = known_w0_r_starts(W_arr, W0_arr, starts)
+        packed = _pack_known_w0(W_arr, W0_arr, np.asarray(p, dtype=float))
+        usable = _usable_channels(packed)
+        if not usable:
+            k = np.asarray(k_active, dtype=float)
+            n_odors = 1 if k.ndim == 1 else int(k.shape[0])
+            info = _empty_params(n_channels)
+            info["packed"] = packed
+            info["usable"] = usable
+            info["exact"] = exact
+            return np.zeros(n_odors, dtype=float), np.zeros(n_odors, dtype=int), info
+        if exact:
+            found = _fit_r_point_mass(packed, usable, starts)
+            r = float(found["r"])
+            loglik = float(found["loglik"])
+            mu = np.zeros(n_channels, dtype=float)
+            tau = np.zeros(n_channels, dtype=float)
+            lam = np.full(n_channels, np.nan, dtype=float)
+        else:
+            mu = np.zeros(n_channels, dtype=float)
+            tau = np.full(n_channels, float(sigma), dtype=float)
+            lam = np.full(n_channels, 0.25, dtype=float)
+            found = _fit_continuous(
+                usable,
+                mu,
+                tau,
+                lam,
+                float(dropout),
+                update_location=False,
+                r_starts=starts,
+            )
+            mu = np.asarray(found["mu"], dtype=float)
+            tau = np.asarray(found["tau"], dtype=float)
+            lam = np.asarray(found["lam"], dtype=float)
+            r = float(found["r"])
+            loglik = float(found["loglik"])
+        fitted = {
+            "mu": mu,
+            "tau": tau,
+            "lam": lam,
+            "r": r,
+            "loglik": loglik,
+            "packed": packed,
+            "usable": usable,
+            "exact": exact,
+        }
+    r = float(fitted["r"])
+    if not (0.0 < r < 1.0):
+        raise ValueError(f"fitted r must be in (0, 1), got {r}")
+    if bool(fitted["exact"]):
+        if hit_visibility is None or float(hit_visibility) == 1.0:
+            scores, pred, _ = candidate_odor_decode_channels_likelihood(
+                W_arr,
+                W0_arr,
+                k_active,
+                kind=_KIND_CONTINUOUS,
+                eta=1.0 - r,
+                llr_floor=llr_floor,
+                p=p,
+            )
+        else:
+            scores, pred = _score_exact_thinned(
+                W_arr,
+                W0_arr,
+                k_active,
+                p,
+                r,
+                float(hit_visibility),
+                llr_floor,
+            )
+    else:
+        scores_llr = _score_prior_llr(
+            fitted["packed"],
+            fitted["usable"],
+            _KIND_CONTINUOUS,
+            np.asarray(fitted["mu"], dtype=float),
+            np.asarray(fitted["tau"], dtype=float),
+            np.asarray(fitted["lam"], dtype=float),
+            r,
+            0.2,
+            float(dropout),
+            llr_floor,
+            n_kc,
+            hit_visibility,
+        )
+        scores, pred = _scores_from_llr(scores_llr, k_active)
+    return scores, pred, fitted
 

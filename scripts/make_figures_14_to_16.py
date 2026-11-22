@@ -1,8 +1,8 @@
-"""Draw Figures 14–16 from saved summary CSVs (no new experiments).
+"""Draw Figures 14–17 from saved summary CSVs (no new experiments).
 
-Reads results/fig14–fig16 summary tables and writes PNGs under figures/.
-Matches Figures 10–13: log-K axes, CI error bars, Chance (0.5) line,
-conditioned AUC on the y axis.
+Reads results/fig14–fig17 summary tables and writes PNGs under figures/.
+Matches Figures 10–13: CI error bars, Chance (0.5) line, conditioned AUC
+on the y axis. Figures 14–16 use log-K; Figure 17 uses visibility v.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ COLOR_BINOMIAL_B0 = "0.45"  # grey reference
 
 ETA_COLORS = {0.6: "C0", 0.8: "C1", 0.95: "C2"}
 K_TICKS = (80, 160, 320, 640)
+V_TICKS = (0.0, 0.25, 0.5, 0.75, 1.0)
 OBS_ORDER = ("continuous_s0", "labels_s0", "labels_s1", "labels_s2")
 OBS_TITLES = {
     "continuous_s0": "Exact weights, no noise",
@@ -135,7 +136,7 @@ def plot_errorbar_series(
     )
 
 
-def shared_legend(fig: plt.Figure, handles: list, ncol: int) -> None:
+def shared_legend(fig: plt.Figure, handles: list, ncol: int, bottom: float = 0.12) -> None:
     """Place one shared legend below the figure panels."""
     fig.legend(
         handles=handles,
@@ -144,7 +145,7 @@ def shared_legend(fig: plt.Figure, handles: list, ncol: int) -> None:
         fontsize=8,
         frameon=True,
     )
-    fig.tight_layout(rect=(0, 0.12, 1, 0.93))
+    fig.tight_layout(rect=(0, bottom, 1, 0.93))
 
 
 def plot_fig14(results_dir: Path, out_path: Path) -> None:
@@ -388,10 +389,193 @@ def plot_fig16_eta(results_dir: Path, out_path: Path) -> None:
     plt.close(fig)
 
 
+FIG17_SHARED = (
+    (
+        "model",
+        "continuous_exact",
+        "b0",
+        COLOR_LIKELIHOOD,
+        "-",
+        1.5,
+        "Model, exact sizes, known baseline",
+    ),
+    (
+        "model",
+        "continuous_noisy",
+        "b0",
+        COLOR_FRACTIONAL,
+        "-",
+        1.5,
+        "Model, noisy sizes, known baseline",
+    ),
+    (
+        "model",
+        "continuous_noisy",
+        "prior_fit",
+        COLOR_L16_FIT,
+        "-",
+        1.5,
+        "Model, noisy sizes, unknown baseline",
+    ),
+    (
+        "binomial",
+        "continuous_noisy",
+        "b0",
+        COLOR_BINOMIAL_B0,
+        "-",
+        1.5,
+        "Binomial, noisy sizes, known baseline",
+    ),
+)
+FIG17_ORACLE = (
+    (
+        "oracle",
+        "continuous_exact",
+        "b0",
+        COLOR_LIKELIHOOD,
+        "--",
+        1.5,
+        "Oracle (told v), exact sizes, known baseline",
+    ),
+    (
+        "oracle",
+        "continuous_noisy",
+        "prior_fit",
+        COLOR_L16_FIT,
+        "--",
+        1.5,
+        "Oracle (told v), noisy sizes, unknown baseline",
+    ),
+)
+
+
+def require_v_series(
+    rows: list[dict[str, str]],
+    *,
+    filters: dict[str, str | float | int],
+    label: str,
+) -> list[dict[str, str]]:
+    """Return rows matching filters sorted by visibility; raise if a v is missing."""
+    matched = []
+    for row in rows:
+        ok = True
+        for key, want in filters.items():
+            got = row[key]
+            if isinstance(want, float):
+                if abs(float(got) - want) > 1e-12:
+                    ok = False
+                    break
+            elif isinstance(want, int) and key != "K":
+                if int(float(got)) != want:
+                    ok = False
+                    break
+            else:
+                if got != str(want):
+                    ok = False
+                    break
+        if ok:
+            matched.append(row)
+    by_v = {round(_f(r, "v"), 6): r for r in matched}
+    missing = [v for v in V_TICKS if round(v, 6) not in by_v]
+    if missing:
+        raise ValueError(f"missing data for {label}: v={missing}; filters={filters}")
+    return [by_v[round(v, 6)] for v in V_TICKS]
+
+
+def plot_errorbar_vs_v(
+    ax: plt.Axes,
+    series: list[dict[str, str]],
+    *,
+    color: str,
+    linestyle: str,
+    label: str | None,
+    linewidth: float = 1.5,
+    marker: str = "o",
+) -> None:
+    """Plot mean AUC vs visibility with 95% CI error bars."""
+    vs = np.array([_f(r, "v") for r in series], dtype=float)
+    means = np.array([_f(r, "mean_auc") for r in series])
+    lows = np.array([_f(r, "ci_low") for r in series])
+    highs = np.array([_f(r, "ci_high") for r in series])
+    yerr = np.vstack([means - lows, highs - means])
+    ax.errorbar(
+        vs,
+        means,
+        yerr=yerr,
+        color=color,
+        linestyle=linestyle,
+        marker=marker,
+        linewidth=linewidth,
+        capsize=3,
+        label=label,
+    )
+
+
+def style_visibility_axis(ax: plt.Axes, title: str) -> None:
+    """AUC vs visibility: linear v, chance line, 0.5–1.0."""
+    ax.axhline(0.5, color="gray", linestyle=":", linewidth=1)
+    ax.set_xticks(list(V_TICKS))
+    ax.set_xlabel("Visibility v")
+    ax.set_ylabel("Conditioned AUC")
+    ax.set_title(title)
+    ax.set_ylim(0.5, 1.0)
+    ax.set_xlim(-0.05, 1.05)
+    ax.grid(True, alpha=0.3)
+
+
+def plot_fig17(results_dir: Path, out_path: Path) -> None:
+    """Figure 17: how much of learning must be visible in EM, eta 0.6, K 160."""
+    _, summary = load_csv(results_dir / "fig17_summary.csv")
+    fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.6), sharey=True)
+    panel_modes = (
+        (axes[0], "graded", "Graded visibility", FIG17_SHARED),
+        (axes[1], "all_or_none", "All-or-none visibility", FIG17_SHARED + FIG17_ORACLE),
+    )
+    for ax, mode, title, series_specs in panel_modes:
+        for decoder, obs, baseline, color, ls, lw, label in series_specs:
+            series = require_v_series(
+                summary,
+                filters={
+                    "eta": 0.6,
+                    "mode": mode,
+                    "obs": obs,
+                    "baseline": baseline,
+                    "decoder": decoder,
+                    "K": 160,
+                },
+                label=f"fig17 {mode} {decoder}/{baseline}/{obs} ({label})",
+            )
+            plot_errorbar_vs_v(
+                ax,
+                series,
+                color=color,
+                linestyle=ls,
+                label=None,
+                linewidth=lw,
+            )
+        style_visibility_axis(ax, title)
+
+    handles = [
+        Line2D([0], [0], color=color, lw=lw, linestyle=ls, label=label)
+        for _dec, _obs, _base, color, ls, lw, label in FIG17_SHARED + FIG17_ORACLE
+    ]
+    handles.append(
+        Line2D([0], [0], color="gray", lw=1, linestyle=":", label="Chance (0.5)")
+    )
+    fig.suptitle(
+        "Figure 17: How visible must learning be in the microscope? (eta = 0.6, 160 memories)",
+        fontsize=12,
+    )
+    shared_legend(fig, handles, ncol=2, bottom=0.20)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse output and results directories."""
     parser = argparse.ArgumentParser(
-        description="Draw Figures 14–16 from saved summary CSVs."
+        description="Draw Figures 14–17 from saved summary CSVs."
     )
     parser.add_argument(
         "--out-dir",
@@ -409,7 +593,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Write the four figure PNGs from saved CSVs."""
+    """Write the figure PNGs from saved CSVs."""
     args = parse_args(argv)
     results_dir = Path(args.results_dir)
     out_dir = Path(args.out_dir)
@@ -419,6 +603,7 @@ def main(argv: list[str] | None = None) -> None:
         ("fig15_likelihood.png", plot_fig15),
         ("fig16_no_baseline.png", plot_fig16),
         ("fig16_eta.png", plot_fig16_eta),
+        ("fig17_visibility.png", plot_fig17),
     ]
     for name, plotter in outputs:
         path = out_dir / name

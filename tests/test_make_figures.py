@@ -62,16 +62,18 @@ REQUIRED_14_16 = [
     "fig14_summary.csv",
     "fig15_summary.csv",
     "fig16_summary.csv",
+    "fig17_summary.csv",
 ]
 PNGS_14_16 = [
     "fig14_stacking.png",
     "fig15_likelihood.png",
     "fig16_no_baseline.png",
     "fig16_eta.png",
+    "fig17_visibility.png",
 ]
 
 
-def test_make_figures_14_to_16_writes_four_pngs(tmp_path: Path):
+def test_make_figures_14_to_16_writes_pngs(tmp_path: Path):
     missing = [name for name in REQUIRED_14_16 if not (RESULTS / name).is_file()]
     if missing:
         import pytest

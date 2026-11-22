@@ -318,3 +318,61 @@ def train_memories_channels(
         memories.append((odor, channel))
 
     return W, memories
+
+
+def hit_counts_from_memories(
+    J: np.ndarray,
+    memories: list[tuple[np.ndarray, int]],
+    n_channels: int,
+    f: float = F,
+    normalize: str = NORMALIZE_NONE,
+    codes: np.ndarray | None = None,
+) -> np.ndarray:
+    """Count how many stored odors depressed each KC→MBON contact.
+
+    Biologically: each memory fires one sparse KC set and teaches one
+    compartment. The hit count is how many of those odors included that
+    Kenyon cell on that channel. Re-encoding the stored odors does not draw
+    random numbers, so the training generator is left unchanged.
+
+    Parameters
+    ----------
+    J : PN→KC connectivity, shape (n_kc, n_pn).
+    memories : (odor, channel) pairs from ``train_memories_channels``.
+    n_channels : number of MBON channels. Needed when some channels were
+        never taught.
+    f : KC coding level passed to ``encode_odors``.
+    normalize : KC input normalization passed to ``encode_odors``.
+    codes : optional precomputed KC codes for the stored odors, shape
+        (n_memories, n_kc). When given, encoding is skipped. Same codes as
+        ``encode_odors`` on those odors.
+
+    Returns
+    -------
+    hits : integer array, shape (n_channels, n_kc).
+    """
+    n_kc = int(J.shape[0])
+    n_ch = int(n_channels)
+    if n_ch < 1:
+        raise ValueError(f"n_channels must be >= 1, got {n_channels}")
+    hits = np.zeros((n_ch, n_kc), dtype=int)
+    if not memories:
+        return hits
+    if codes is None:
+        odors = np.stack([np.asarray(odor, dtype=float) for odor, _ in memories], axis=0)
+        codes = encode_odors(J, odors, f=f, normalize=normalize)
+    else:
+        codes = np.asarray(codes, dtype=float)
+        if codes.ndim != 2:
+            raise ValueError(f"codes must be 2-D, got shape {codes.shape}")
+    if codes.shape != (len(memories), n_kc):
+        raise ValueError(
+            f"encoded memories have shape {codes.shape}, expected {(len(memories), n_kc)}"
+        )
+    for i, (_, channel) in enumerate(memories):
+        channel_i = int(channel)
+        if channel_i < 0 or channel_i >= n_ch:
+            raise ValueError(f"channel must be in [0, {n_ch}), got {channel}")
+        active = np.asarray(codes[i], dtype=float) > 0.0
+        hits[channel_i, active] += 1
+    return hits
