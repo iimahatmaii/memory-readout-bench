@@ -8,6 +8,8 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 
 ## Approach
 
+**Current model (Figures 10 onward).** Real hemibrain PN→KC wiring (113 PNs, 1,750 KCs, degree-normalized input, k-winners-take-all coding with f = 0.05), glomerular odors, and real KC→MBON connectivity grouped into 36 MBON-type output channels with synapse counts as starting weights (W0). Each trained odor is assigned one channel and multiplies the weights of its active KCs in that channel by (1 − eta). Decoders score candidate odors against distractors with conditioned AUC over 50 seeds. The paragraphs below describe the first, simpler model used for Figures 1 to 9.
+
 **Circuit.** Projection neurons (`N_PN = 50`) send a binary random projection `J` to Kenyon cells (`N_KC = 2000`), with exactly `c = 6` PN inputs per KC. An odor is a nonnegative random vector over PNs; KC activity is top-`f` k-winners-take-all (`f = 0.05`), a stand-in for APL feedback. Two MBONs (approach, avoid) read out KC activity via weights `W` initialized to 1; valence is `W[avoid]·k − W[approach]·k`. Figures 7–9 replace J with real hemibrain wiring (113 PNs, 1,750 KCs, variable in-degree; see below).
 
 **Learning rule.** Dopamine-gated three-factor depression: when an odor is paired with punishment, active KC→approach weights are multiplied by `(1 − η)` (`η = 0.8`); reward depresses the avoid compartment instead. `K` random odors are trained with random valence; additional unconditioned distractors serve as negatives.
@@ -17,6 +19,15 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 **Measurement model.** Observable EM weights are produced by `degrade`: multiplicative log-normal size-to-weight noise (`sigma`), a lower floor on observable weight, and random synapse dropout (missed synapses replaced by naive 1.0). Conditions are applied one at a time to the true `W`. Figure 6 adds a binary-state model (degrade_binary): depressed synapses read as one size state and naive synapses as another (size ratio 0.224), plus lognormal noise and optional missed synapses.
 
 ## Results
+
+### Current headline (Figures 14 to 16)
+- With exact starting weights, a decoder built from the generative model of learning (each memory weakens every active Kenyon-cell connection in one output channel by the same factor) reads memories almost perfectly: mean AUC 0.999 at 80 memories and 0.979 at 640 (with per-cell firing rates), against 0.735 for the binomial-tail decoder and 0.574 for the fractional-drop decoder at 640 (eta = 0.8). Most of the gain comes from the constraint that a learned odor must have every one of its connections in its channel weakened.
+- Without any starting weights, the same decoder with a fitted model of the spread of starting weights and per-cell firing rates is about as good as the binomial decoder given the exact starting weights: 0.931 vs 0.935 at 80 memories under typical microscope noise. With strong depression (eta = 0.95) the missing baseline is nearly free (0.990 on noise-free labels); with weak depression (eta = 0.6) it still costs (0.886).
+- Earlier rankings of the simple decoders depend on the assumed depression strength (Figure 14); the model-based decoder with a known baseline does not.
+- Real starting weights are not lognormal (median KS statistic 0.174 across 36 channels), so a reference animal's lognormal parameters do not help over a self-fitted spread. The decoder's estimate of the depression factor itself is unreliable even when memory detection is excellent.
+- All of this is in simulation: depression strength is assumed, each memory weakens one channel, and learning is noise-free. See Known limitations.
+
+The key findings below come from the earlier, simpler model (Figures 1 to 9).
 
 ### Key findings
 
@@ -79,7 +90,7 @@ With glomerular odors, real wiring is close to random wiring, with a small consi
 
 ![Figure 11: binomial-tail vs fractional-drop decoder](figures/fig11_binomial_decoder.png)
 
-*Figure 11.* A binomial-tail decoder beats the fractional-drop decoder at every load, and its per-channel AUC tracks channel coverage (Spearman +0.98 at K=320).
+*Figure 11.* A binomial-tail decoder beats the fractional-drop decoder at every load, and its per-channel AUC tracks channel coverage (Spearman +0.98 at K=320). Figure 14 later showed that this ranking depends on the assumed depression strength.
 
 ![Figure 12: noisy KC-to-MBON readout](figures/fig12_noisy_readout.png)
 
@@ -88,6 +99,19 @@ With glomerular odors, real wiring is close to random wiring, with a small consi
 ![Figure 13: unknown starting weights](figures/fig13_unknown_baseline.png)
 
 *Figure 13.* Unknown starting weights. A reference animal with wide individual variation is nearly as good as the true baseline, and with no reference at all the memory is still readable at light loads.
+
+### Figures 14 to 16
+![Figure 14: stacking and depression strength](figures/fig14_stacking.png)
+*Figure 14.* Repeated weakening of the same connection ("stacking") is a main reason the fractional-drop decoder improves when weights are reduced to weakened/not labels; the gain shrinks as depression gets stronger. With strong depression (eta = 0.95) the fractional decoder beats the binomial decoder at up to 320 memories, so the ranking of the simple decoders depends on eta.
+
+![Figure 15: likelihood decoder](figures/fig15_likelihood.png)
+*Figure 15.* A likelihood decoder built from the hit-count model of learning (exact baseline, eta = 0.8) reaches 0.999 at 80 memories and 0.937 at 640 on exact weights, far above both simple decoders; under heavy noise its advantage disappears at high load. With a median baseline instead of the true one it is brittle (not shown; see Figure 16).
+
+![Figure 16: reading memories without the starting weights](figures/fig16_no_baseline.png)
+*Figure 16.* Without starting weights (eta = 0.8). Adding a fitted model of how starting weights are spread in each channel, and per-cell firing rates estimated from the wiring, lets the decoder match the binomial decoder that has the exact baseline (grey dashed line). A reference animal's lognormal parameters help little, because real starting weights are not lognormal.
+
+![Figure 16b: by depression strength](figures/fig16_eta.png)
+*Figure 16b.* The same comparison on noise-free labels at three depression strengths. The missing baseline is nearly free with strong depression and still costly with weak depression.
 
 ## How to run
 
@@ -125,6 +149,10 @@ python scripts/paired_real_vs_null.py          # reads results/fig8.csv and resu
 - Input normalization is idealized.
 - Figures 1–8 draw an independent value per PN; Figure 9 uses one value per glomerulus; real odors are correlated across glomeruli
 - Real wiring is close to random wiring, with a small consistent deficit of about 1-2 AUC points (100-seed test, all four 95% intervals below zero); cause not yet known.
+- Depression strength (eta = 0.6, 0.8, 0.95) is assumed, not taken from measurements of dopamine-induced KC→MBON depression; the decoder ranking of the simple decoders depends on it.
+- Each memory weakens exactly one output channel, valence and channel are assigned at random, and learning itself is noise-free.
+- The model-based decoders are given the true measurement noise model (dropout rate, and noise level where stated); only one PN→KC and KC→MBON wiring (one animal) is used.
+- The Figure 16 sweep was run before the corresponding prediction was logged (see docs/decision_log.md).
 
 ## Roadmap
 
