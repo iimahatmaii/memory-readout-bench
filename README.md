@@ -4,7 +4,7 @@
 
 **Main result, in this model:** the limit is set less by the decoder than by biology.
 
-- A decoder that models how memories are written recovers learned odors almost perfectly from exact synapse sizes: AUC 0.999 at 80 stored memories and 0.979 at 640 (chance is 0.5).
+- A decoder that models how memories are written, and how often each Kenyon cell fires, recovers learned odors almost perfectly from exact synapse sizes when the pre-learning weights are known: AUC 0.9998 at 80 stored memories and 0.979 at 640 (chance is 0.5).
 - It does not need the animal's pre-learning weights. Modelling their spread gives AUC 0.931 at 80 memories under realistic EM noise, the same as a simpler decoder that is given the true pre-learning weights (0.935).
 - What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with realistic noise and no pre-learning weights falls to 0.60 at 160 memories. That fraction has not been measured.
 
@@ -20,7 +20,7 @@ Each run simulates one fly:
 
 Results are means over 50 independent runs (seeds) per condition, 20 for Figure 17, and decoders are compared on the same runs.
 
-This is a recognition task (is this odor stored?), not recall (what is stored?), because the decoder is given the candidates. Early experiments without a candidate list are in [docs/early_results.md](docs/early_results.md).
+This is a recognition task (is this odor stored?), not recall (what is stored?), because the decoder is given the candidates. That is also the form of the simplest real test: train some flies on odor A and others on odor B, then ask which odor each connectome stored. Early experiments without a candidate list are in [docs/early_results.md](docs/early_results.md).
 
 Why 80 to 640 memories? A lab fly is trained on one or two odors, but its synapses also carry an unknown history of everything else it has learned. `K` stands in for that background and maps how readability degrades with load.
 
