@@ -1,89 +1,73 @@
 # memory-readout-bench
 
-Can a memory be read from a static wiring diagram? This repository builds an open, fully controlled benchmark for that question using a simplified fly mushroom body. I simulate dopamine-gated learning, degrade the resulting synaptic weights the way electron microscopy would, and measure how many memories a decoder can still recover. The goal is a map of which memory loads and measurement qualities make memory decoding possible in principle.
+**Can a learned memory be read from a static wiring diagram?** This repository is a simulation benchmark for that question, built on the fruit fly mushroom body with real connectome wiring. I simulate dopamine-gated learning on the hemibrain's Kenyon-cell-to-output-neuron synapses, degrade the weights the way electron microscopy (EM) would, and measure how well decoders can tell which odors the simulated fly learned.
 
-## Question
+**Main result, in this model:** the limit is set less by the decoder than by biology.
 
-Given only a static connectome (wiring + synapse sizes), when can we recover what an animal learned — and how does that depend on the plasticity rule, the number of stored memories, and the quality of the EM measurement?
+- A decoder that models how memories are written recovers learned odors almost perfectly from exact synapse sizes: AUC 0.999 at 80 stored memories and 0.979 at 640 (chance is 0.5).
+- It does not need the animal's pre-learning weights. Modelling their spread gives AUC 0.931 at 80 memories under realistic EM noise, the same as a simpler decoder that is given the true pre-learning weights (0.935).
+- What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with realistic noise and no pre-learning weights falls to 0.60 at 160 memories. That fraction has not been measured.
 
-## Approach
+**Status:** work in progress; simulation only; not peer reviewed. The best decoder shares the model's assumptions, so its scores are upper bounds (see [What this does not show](#what-this-does-not-show)).
 
-**Current model (Figures 10 onward).** Real hemibrain PN→KC wiring (113 PNs, 1,750 KCs, degree-normalized input, k-winners-take-all coding with f = 0.05), glomerular odors, and real KC→MBON connectivity grouped into 36 MBON-type output channels with synapse counts as starting weights (W0). Each trained odor is assigned one channel and multiplies the weights of its active KCs in that channel by (1 − eta). Decoders score candidate odors against distractors with conditioned AUC over 50 seeds. The paragraphs below describe the first, simpler model used for Figures 1 to 9.
+## The task
 
-**Circuit.** Projection neurons (`N_PN = 50`) send a binary random projection `J` to Kenyon cells (`N_KC = 2000`), with exactly `c = 6` PN inputs per KC. An odor is a nonnegative random vector over PNs; KC activity is top-`f` k-winners-take-all (`f = 0.05`), a stand-in for APL feedback. Two MBONs (approach, avoid) read out KC activity via weights `W` initialized to 1; valence is `W[avoid]·k − W[approach]·k`. Figures 7–9 replace J with real hemibrain wiring (113 PNs, 1,750 KCs, variable in-degree; see below).
+Each run simulates one fly:
 
-**Learning rule.** Dopamine-gated three-factor depression: when an odor is paired with punishment, active KC→approach weights are multiplied by `(1 − η)` (`η = 0.8`); reward depresses the avoid compartment instead. `K` random odors are trained with random valence; additional unconditioned distractors serve as negatives.
+1. The fly learns `K` odors (`K` = 80 to 640). Each learned odor weakens the synapses from its active Kenyon cells (KCs) onto one output channel.
+2. The decoder receives the input wiring, the KC-to-output synapse weights after learning (exact, or degraded as EM would degrade them), and an unlabelled list of `2K` candidate odors: the `K` learned ones and `K` distractors that were never learned.
+3. It scores every candidate. Performance is the conditioned AUC: the probability that a randomly chosen learned odor scores higher than a randomly chosen distractor (0.5 = chance, 1 = perfect). Decoders also name the channel each odor was learned in.
 
-**Decoder.** The candidate-odor decoder is given `J`, trained `W`, and a list of candidate odors. It re-encodes each odor, scores the max drop in MBON drive versus naive weights of 1 across compartments, and predicts valence from which compartment dropped more. Metrics are conditioned ROC-AUC and valence accuracy.
+Results are means over 50 independent runs (seeds) per condition, 20 for Figure 17, and decoders are compared on the same runs.
 
-**Measurement model.** Observable EM weights are produced by `degrade`: multiplicative log-normal size-to-weight noise (`sigma`), a lower floor on observable weight, and random synapse dropout (missed synapses replaced by naive 1.0). Conditions are applied one at a time to the true `W`. Figure 6 adds a binary-state model (degrade_binary): depressed synapses read as one size state and naive synapses as another (size ratio 0.224), plus lognormal noise and optional missed synapses.
+This is a recognition task (is this odor stored?), not recall (what is stored?), because the decoder is given the candidates. Early experiments without a candidate list are in [docs/early_results.md](docs/early_results.md).
 
-## Results
+Why 80 to 640 memories? A lab fly is trained on one or two odors, but its synapses also carry an unknown history of everything else it has learned. `K` stands in for that background and maps how readability degrades with load.
 
-### Current headline (Figures 14 to 17)
-- With exact starting weights, a decoder built from the generative model of learning (each memory weakens every active Kenyon-cell connection in one output channel by the same factor) reads memories almost perfectly: mean AUC 0.999 at 80 memories and 0.979 at 640 (with per-cell firing rates), against 0.735 for the binomial-tail decoder and 0.574 for the fractional-drop decoder at 640 (eta = 0.8). Most of the gain comes from the constraint that a learned odor must have every one of its connections in its channel weakened.
-- Without any starting weights, the same decoder with a fitted model of the spread of starting weights and per-cell firing rates is about as good as the binomial decoder given the exact starting weights: 0.931 vs 0.935 at 80 memories under typical microscope noise. With strong depression (eta = 0.95) the missing baseline is nearly free (0.990 on noise-free labels); with weak depression (eta = 0.6) it still costs (0.886).
-- Earlier rankings of the simple decoders depend on the assumed depression strength (Figure 14); the model-based decoder with a known baseline does not.
-- Real starting weights are not lognormal (median KS statistic 0.174 across 36 channels), so a reference animal's lognormal parameters do not help over a self-fitted spread. The decoder's estimate of the depression factor itself is unreliable even when memory detection is excellent.
-- One odor-dopamine pairing depresses the best-studied of these synapses (KC to MBON-γ1pedc) by about 90% in a living fly (Hige et al. 2015) and about 55% in an isolated brain (Yamada, Davidson & Hige 2024), so eta is roughly 0.55 to 0.9. In the isolated brain the depression is presynaptic (the paired-pulse ratio rises), so it may not fully change synapse sizes seen in EM. Figure 17 varies the fraction v of the depression that is structurally visible. With exact sizes and known starting weights any visible change suffices, but with realistic noise and no starting weights the model-based decoder scores 0.829 at full visibility and 0.602 at half (eta 0.6, the weak end of the measured range; 160 memories). Readability then depends mainly on how much of the depression is structural, which has not been measured.
-- All of this is in simulation: each memory weakens one channel, learning is noise-free, and the structural visibility of depression is unknown. See Known limitations.
+## Model
 
-The key findings below come from the earlier, simpler model (Figures 1 to 9).
+- **Input wiring.** Real hemibrain v1.2.1 wiring from 113 uniglomerular projection neurons (PNs, 55 glomeruli) to 1,750 KCs. The other 169 of 1,919 KCs have no PN input at 3 or more synapses and are dropped. Each KC averages its PN inputs (degree normalization), and the 5% most driven KCs fire (k-winners-take-all, 88 KCs per odor), a stand-in for APL inhibition.
+- **Odors.** One Uniform[0, 1) value per glomerulus, shared by that glomerulus's PNs. Two random odors share about 10% of their active KCs.
+- **Output wiring.** Real hemibrain KC-to-MBON synapse counts, grouped into 36 MBON-type channels (71 cells; types as in Li et al. 2020), used as the pre-learning weights `W0`.
+- **Learning.** Each memory picks one channel at random and multiplies the weights of the odor's active KCs in that channel by `(1 − η)`. After `K` memories `W = W0 · (1 − η)^h`, where `h` counts the memories that weakened that synapse. The default is `η = 0.8`; values from 0.5 to 0.95 are tested.
+- **Measurement.** The decoder sees exact weights, or weakened/not-weakened labels, with lognormal size noise (`σ = 0.52`, "typical", or `σ = 1.04`, "heavy") and missed synapses (11% or 22%). The typical values come from EM of mouse cortex (Dorkenwald et al. 2022); heavy is twice typical. Figure 17 adds a visibility `v`: the fraction of the weakening that shows up as a change in size.
+- **Decoders.** Two simple ones: the fractional drop in an odor's drive into each channel, and a binomial test of how many of the odor's synapses look weakened. And a model-based one: the likelihood ratio of "learned in this channel" against "not learned", from a model of the hidden hit counts `h`, with per-KC firing rates and, when the pre-learning weights are unknown, a per-channel lognormal model of them fitted by expectation–maximization.
 
-### Key findings
+## Main results
 
-- Candidate-odor decoding stays near perfect through `K = 80` (mean AUC 0.996), then falls to 0.972 at `K = 160`, 0.792 at `K = 320`, and 0.658 at `K = 640`.
-- A weight floor of 0.2 collapses AUC to ~0.50 by `K = 320`; 50% synapse dropout reaches mean AUC 0.803 at `K = 80` and 0.565 at `K = 160`.
-- Blind reconstruction recovers a single memory at mean centered cosine 0.918 (`K = 1`) but falls to 0.390 at `K = 10`; peeling beats blending at higher load (matched cosine 0.559 vs 0.406 at `K = 10`) while over-counting (found/true 1.40).
-- Correlated odors raise mean KC overlap from 0.050 (`rho = 0`) to 0.870 (`rho = 0.9`); at `K = 80`, mean AUC falls from 0.999 to 0.589.
-- If synapses are observed only as a binary state plus noise (Dorkenwald et al. 2022 parameters), mean AUC falls to 0.652 at K = 160 (0.568 with 11% missed synapses), while continuous noise of the same size stays at 0.963.
-- With real hemibrain PN→KC wiring, raw summed KC input makes codes overlap heavily (0.397 vs about 0.05 expected) and lowers AUC at K = 160 to 0.737; per-KC input normalization restores it (0.978 with degree normalization). A degree-matched random null behaves almost the same (the paired analysis shows a small deficit for real wiring, so this is not proof the wiring is random), so the large drop comes from unequal KC in-degree, not from the specific real connections.
+### 1. The information is there, and simple decoders leave most of it unused (Figure 15)
 
-![Figure 1: candidate-odor decoding vs number of stored memories](figures/fig1_decoding_vs_memories.png)
+![Figure 15: likelihood decoder](figures/fig15_likelihood.png)
 
-*Figure 1.* Mean conditioned AUC over 20 seeds stays near 1.0 through `K = 80` (0.996), then falls to 0.972 at `K = 160`, 0.792 at `K = 320`, and 0.658 at `K = 640`. This is an upper bound: exact weights, known candidate odors, and uncorrelated Uniform[0, 1) odors, with 100 distractors per run.
+With exact weights and known pre-learning weights (`η = 0.8`), the model-based decoder scores 0.999 at 80 memories and 0.937 at 640, or 0.979 at 640 with per-KC firing rates (Figure 16). The binomial and fractional decoders score 0.735 and 0.574 at 640. Most of the gain comes from one constraint: a learned odor must have every one of its synapses in its channel weakened, so a single untouched synapse is strong evidence against it. Under heavy noise the advantage disappears at high load.
 
-![Figure 2: candidate-odor decoding under EM measurement degradation](figures/fig2_measurement_degradation.png)
+### 2. Pre-learning weights can be modelled instead of known (Figure 16)
 
-*Figure 2.* Lognormal noise alone barely changes performance (`sigma = 0.5` and `sigma = 1.0` stay close to perfect at every `K`). A floor of 0.2 collapses AUC to ~0.50 by `K = 320`, and 50% dropout collapses earlier (mean AUC 0.803 at `K = 80`, 0.565 at `K = 160`). These curves are for the current sum-of-drops decoder, which averages noise across 100 KCs; dropout is treated as unknown to the decoder, so the dropout curve is a pessimistic case. Parameters here are placeholders; Figure 6 uses values from Dorkenwald et al. 2022 (`sigma_ln` about 0.52, small/large ratio 0.224, about 11% missed synapses).
+![Figure 16: reading memories without the pre-learning weights](figures/fig16_no_baseline.png)
 
-![Figure 3: blind reconstruction from depressed synapses](figures/fig3_blind_reconstruction.png)
+Without pre-learning weights, on weakened/not-weakened labels with typical EM noise and 80 memories, the model-based decoder scores 0.931, against 0.935 for the binomial decoder given the exact pre-learning weights. Plugging in each channel's median weight instead is brittle (0.56 at 80 memories, `η = 0.6`, noise-free labels). A reference animal's lognormal parameters do not help, because real synapse counts are not lognormal (median Kolmogorov–Smirnov statistic 0.174 across the 36 channels).
 
-*Figure 3.* Blind reconstruction from depressed KC→MBON synapses recovers a single memory at mean centered cosine 0.918 under perfect weights (identical under floor 0.2); at `K = 10` the mean falls to 0.390 as same-valence memories blend. Dropout of 0.5 lowers the `K = 1` mean to 0.872 and the `K = 10` mean to 0.366.
+![Figure 16b: by depression strength](figures/fig16_eta.png)
 
-![Figure 4: peeling vs blend reconstruction](figures/fig4_peeling_vs_blend.png)
+How much the missing pre-learning weights cost depends on the depression strength: on noise-free labels at 80 memories the model-based decoder scores 0.990 at `η = 0.95` and 0.886 at `η = 0.6`.
 
-*Figure 4.* At K=1 the blend is slightly better (0.909 vs 0.885), since there is nothing to separate; from K≥2 peeling is better (0.559 vs 0.406 at K=10, 0.440 vs 0.273 at K=20). Blend found/true falls toward `1/K_c` (1.00 at `K = 1`, 0.22 at `K = 10`, 0.10 at `K = 20`), while peel over-counts (found/true 1.40 at `K = 10`, 1.39 at `K = 20`).
+### 3. Readability depends on how visible the weakening is in EM (Figure 17)
 
-![Figure 5: candidate-odor decoding under correlated odors](figures/fig5_correlated_odors.png)
+![Figure 17: how visible must depression be in EM](figures/fig17_visibility.png)
 
-*Figure 5.* Mixing correlated odors raises mean KC overlap from 0.050 at `rho = 0` to 0.870 at `rho = 0.9`. At `K = 80`, mean conditioned AUC falls from 0.999 (`rho = 0`) to 0.952 (`rho = 0.5`), 0.798 (`rho = 0.75`), and 0.589 (`rho = 0.9`).
+Model-based decoder, graded visibility (every weakened synapse looks partly smaller), `η = 0.6` (the weak end of the measured range), 160 memories:
 
-![Figure 6: candidate-odor decoding under continuous vs binary EM measurement](figures/fig6_realistic_measurement.png)
+| Visible fraction `v` | Exact sizes, known `W0` | Typical EM noise, known `W0` | Typical EM noise, unknown `W0` |
+| --- | --- | --- | --- |
+| 1 | 0.999 | 0.956 | 0.829 |
+| 0.5 | 0.999 | 0.802 | 0.602 |
+| 0.25 | 0.999 | 0.640 | 0.516 |
 
-*Figure 6.* Continuous lognormal noise (`sigma = 0.52`) stays close to perfect weights (mean AUC 0.996 at `K = 80`, 0.963 at `K = 160`, 0.783 at `K = 320`). Binary depressed/naive synapses collapse earlier (mean AUC 0.652 at `K = 160` without dropout; 0.568 with dropout 0.11), near chance by `K = 320` (0.504 and 0.491).
+With exact sizes and known pre-learning weights, any visible change suffices. Without the pre-learning weights, even exact sizes fall from 0.933 at full visibility to 0.572 at half, because a small visible step cannot be told apart from the natural spread of synapse sizes. In the all-or-none form (each weakening leaves a full mark or none), a decoder that assumes every memory leaves a mark fails with exact sizes and known `W0` at half visibility (0.519), while one told `v` scores 0.949.
 
-### Real hemibrain wiring
+### Supporting results (Figures 10 to 14)
 
-Wiring comes from hemibrain v1.2.1 via neuPrint (1,919 KCs and 113 uniglomerular PNs fetched; 1,750 KCs after dropping 169 with no PN input at `min_synapses=3`; mean 5.6 PN partners per KC).
-
-![Figure 7: candidate-odor decoding with real vs degree-matched PN→KC wiring](figures/fig7_real_vs_random_wiring.png)
-
-*Figure 7.* Mean conditioned AUC over 20 seeds for real hemibrain wiring (`min_synapses=3`) is 0.859 at `K = 80`, 0.737 at `K = 160`, 0.649 at `K = 320`, and 0.575 at `K = 640`; the degree-matched random null is 0.886, 0.752, 0.646, and 0.584 at those loads, and real wiring at `min_synapses=5` is 0.853, 0.724, 0.629, and 0.564. Mean pairwise KC-code overlap is 0.397 for real wiring and 0.401 for the degree-matched random null, both without input normalization.
-
-![Figure 8: candidate-odor decoding under KC input normalization](figures/fig8_input_normalization.png)
-
-*Figure 8.* For real wiring, mean AUC at `K = 160` / `K = 320` is 0.737 / 0.649 with no normalization, 0.978 / 0.823 with degree normalization, and 0.945 / 0.765 with z-score; the degree-matched null is 0.752 / 0.646, 0.991 / 0.849, and 0.969 / 0.797 at the same loads. KC-code overlap is 0.397 vs 0.401 without normalization, about 0.10 with degree normalization, and about 0.05 with z-score.
-
-### Glomerular odors
-
-![Figure 9: candidate-odor decoding with glomerular odors](figures/fig9_glomerular_odors.png)
-
-*Figure 9.* With one odor value shared by the PNs of a glomerulus, mean conditioned AUC over 20 seeds for real wiring at `K = 160` / `K = 320` is 0.715 / 0.617 with no normalization and 0.965 / 0.825 with degree normalization; the degree-matched null is 0.699 / 0.618 and 0.974 / 0.828 at those loads. At `K = 80` / `K = 640` the real-wiring means are 0.845 / 0.572 with no normalization and 0.997 / 0.646 with degree normalization; the degree-matched null is 0.843 / 0.567 and 0.999 / 0.656 at those loads.
-
-With glomerular odors, real wiring is close to random wiring, with a small consistent deficit of about 1-2 AUC points (100-seed test, all four 95% intervals below zero); cause not yet known. Paired by seed (n = 20), the 95% t-interval on 19 degrees of freedom for the mean real-minus-degree-matched conditioned AUC excludes zero for six Figure 8 cells, all with real wiring lower: -0.026 at `K = 80` with no normalization, -0.003, -0.013, and -0.027 at `K = 80`, 160, and 320 with degree normalization, and -0.025 and -0.032 at `K = 160` and 320 with z-score (`results/paired_real_vs_null.csv`).
-
-### Figures 10 to 13
+These figures trace how the decoders above were reached on the real output wiring.
 
 ![Figure 10: real KC-to-MBON wiring](figures/fig10_real_kc_mbon.png)
 
@@ -99,26 +83,39 @@ With glomerular odors, real wiring is close to random wiring, with a small consi
 
 ![Figure 13: unknown starting weights](figures/fig13_unknown_baseline.png)
 
-*Figure 13.* Unknown starting weights. A reference animal with wide individual variation is nearly as good as the true baseline, and with no reference at all the memory is still readable at light loads.
+*Figure 13.* Unknown pre-learning weights. A reference animal with wide individual variation is nearly as good as the true weights, and with no reference at all the memory is still readable at light loads.
 
-### Figures 14 to 17
 ![Figure 14: stacking and depression strength](figures/fig14_stacking.png)
-*Figure 14.* Repeated weakening of the same connection ("stacking") is a main reason the fractional-drop decoder improves when weights are reduced to weakened/not labels; the gain shrinks as depression gets stronger. With strong depression (eta = 0.95) the fractional decoder beats the binomial decoder at up to 320 memories, so the ranking of the simple decoders depends on eta.
 
-![Figure 15: likelihood decoder](figures/fig15_likelihood.png)
-*Figure 15.* A likelihood decoder built from the hit-count model of learning (exact baseline, eta = 0.8) reaches 0.999 at 80 memories and 0.937 at 640 on exact weights, far above both simple decoders; under heavy noise its advantage disappears at high load. With a median baseline instead of the true one it is brittle (not shown; see Figure 16).
+*Figure 14.* Repeated weakening of the same connection ("stacking") is a main reason the fractional-drop decoder improves when weights are reduced to weakened/not labels; the gain shrinks as depression gets stronger. With strong depression (`η = 0.95`) the fractional decoder beats the binomial decoder at up to 320 memories, so the ranking of the simple decoders depends on `η`.
 
-![Figure 16: reading memories without the starting weights](figures/fig16_no_baseline.png)
-*Figure 16.* Without starting weights (eta = 0.8). Adding a fitted model of how starting weights are spread in each channel, and per-cell firing rates estimated from the wiring, lets the decoder match the binomial decoder that has the exact baseline (grey dashed line). A reference animal's lognormal parameters help little, because real starting weights are not lognormal.
+## What this does not show
 
-![Figure 16b: by depression strength](figures/fig16_eta.png)
-*Figure 16b.* The same comparison on noise-free labels at three depression strengths. The missing baseline is nearly free with strong depression and still costly with weak depression.
+1. **Recognition, not recall.** The decoder ranks a given list of candidate odors. Without a list, the early toy model rebuilds a single memory from the wiring (centered cosine 0.92), but ten memories blend (0.39; [docs/early_results.md](docs/early_results.md)).
+2. **The scores are upper bounds.** The model-based decoder assumes the same learning rule that generated the data and is told the measurement's dropout rate (and noise level where stated). Two mismatches have been tested: real pre-learning weights are not lognormal (the decoder still works), and all-or-none visibility (it fails unless told `v`). Systematic mismatch tests are next.
+3. **Odors are less similar than real ones.** Two model odors share about 10% of their active KCs. 3-octanol and 4-methylcyclohexanol, which flies tell apart easily, share about 30% (Hige et al. 2015). More similar distractors are harder to reject, so these AUCs are probably optimistic.
+4. **Learning is simplified.** Each memory weakens one randomly chosen channel, by the same factor, permanently and without noise. One pairing weakens the KC-to-MBON-γ1pedc synapse by about 90% in a living fly (Hige et al. 2015) and about 55% in an isolated brain (Yamada, Davidson & Hige 2024), so the tested `η` values span the measured range. Real depression also differs between compartments and KC types, fades within about 10 minutes at some synapses, and coexists with a slower potentiation (Yamada et al. 2024).
+5. **The measurement is borrowed, and there is one animal.** The EM noise parameters come from mouse cortex, not fly. Whether the weakening is structurally visible is unknown. All results use one fly's wiring, whose "pre-learning" weights already carry that fly's own experience.
 
-![Figure 17: how visible must depression be in EM](figures/fig17_visibility.png)
-*Figure 17.* Readability against the fraction v of the depression that is visible in EM (eta = 0.6, the weak end of the measured range; 160 memories). Left, graded: every weakened synapse looks partly smaller. Right, all-or-none: each weakening leaves a full mark or none; dashed lines are decoders told v. With exact sizes and known starting weights any visible change suffices; with noise, and especially without starting weights, readability falls steeply as visibility drops.
+## The experiment this points to
+
+The missing number is the structural fraction of learning-induced depression at KC-to-MBON synapses. It could be measured by comparing synapse number and size (for example T-bar or active-zone size) in a well-studied compartment such as γ1pedc (Aso et al. 2014; Hige et al. 2015) between flies trained on a known odor and untrained controls. Figure 17 translates that fraction into expected readability.
+
+## Related work
+
+Reconstructing stored patterns from synaptic connectivity has been studied theoretically in recurrent attractor networks (Goldt et al. 2023). This project asks the same kind of question for a feedforward circuit where the storage site and learning rule are known, on real wiring, with an explicit EM measurement model.
+
+## How this was built
+
+- Python (NumPy, SciPy) with 141 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
+- [docs/decision_log.md](docs/decision_log.md) records every modelling choice, run and result with its date; corrections are added as new rows rather than by editing old ones.
+- From Figure 12 on, a prediction with six checkable parts was written into the decision log before each run and scored afterwards: 3, 5, 4, 1, 2 and 6 of 6 parts right for Figures 12 to 17. The Figure 16 prediction was logged after its sweep had started, and the Figure 17 prediction after seeing one seed's fitted step sizes.
+- The project was built with AI assistance. Claude (Anthropic) helped design the experiments, wrote the logged predictions, and helped interpret the results and draft this README. Coding agents in the Cursor editor wrote most of the code from written specifications. I chose the direction, reviewed every plan and result, ran every experiment and kept the record.
 
 ## Data and attribution
+
 Wiring comes from the hemibrain connectome v1.2.1 (FlyEM, Janelia Research Campus, with Google Research), accessed through neuPrint. The hemibrain data are licensed under CC-BY 4.0; data/hemibrain_kc_mbon.npz and the other wiring files in data/ are derived from it. If you use them, cite: Scheffer, L. K., Xu, C. S., Januszewski, M., et al. (2020). A connectome and analysis of the adult Drosophila central brain. eLife 9:e57443. https://doi.org/10.7554/eLife.57443
+
 Fetching the data yourself requires a neuPrint account; scripts read the token from the NEUPRINT_TOKEN environment variable and never store it.
 
 ## How to run
@@ -126,23 +123,11 @@ Fetching the data yourself requires a neuPrint account; scripts read the token f
 ```bash
 pip install -e .
 pytest
-python scripts/fig1_decoding_vs_memories.py
-python scripts/fig2_measurement_degradation.py
-python scripts/fig3_blind_reconstruction.py
-python scripts/fig4_peeling_vs_blend.py        # several minutes (hill-climbing)
-python scripts/fig5_correlated_odors.py
-python scripts/fig6_realistic_measurement.py
-python scripts/fetch_hemibrain_pn_kc.py        # needs NEUPRINT_TOKEN; saves PN type names
-python scripts/inspect_real_wiring.py
-python scripts/fig7_real_vs_random_wiring.py
-python scripts/fig8_input_normalization.py
-python scripts/fig9_glomerular_odors.py        # needs pn_types from the fetch above
-python scripts/paired_real_vs_null.py          # reads results/fig8.csv and results/fig9.csv
 ```
 
-`pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs under `figures/`. `scripts/paired_real_vs_null.py` reads `results/fig8.csv` and `results/fig9.csv` and writes `results/paired_real_vs_null.csv`. `scripts/fetch_hemibrain_pn_kc.py` also needs `neuprint-python` and writes `data/hemibrain_pn_kc.npz` (synapse counts, body IDs, and PN type names aligned to `pn_ids`); `scripts/inspect_real_wiring.py` writes `results/real_wiring_stats.csv`. Figure 9 needs a fresh fetch if an older npz has no `pn_types` array.
+`pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The wiring files are already in `data/`, so the two fetch scripts are only needed to download them again.
 
-Figures 10 to 17 use the real KC→MBON wiring. Run them in this order, because later summaries and identity checks read earlier results. The wiring files are already in `data/`, so the two fetch scripts are only needed to download them again. Times are from one Windows laptop.
+Figures 10 to 17 (current model). Run them in this order, because later summaries and identity checks read earlier results. Times are from one Windows laptop.
 
 ```bash
 python scripts/fetch_hemibrain_kc_mbon.py       # optional; needs NEUPRINT_TOKEN
@@ -166,25 +151,33 @@ python scripts/fig17_summary.py
 python scripts/make_figures_14_to_16.py         # also draws Figure 17
 ```
 
-## Known limitations
+Figures 1 to 9 (early model; see [docs/early_results.md](docs/early_results.md)):
 
-- k-WTA breaks ties by preferring higher KC index; harmless with continuous random odors, but binary odors or integer synapse counts from real wiring would bias which KCs are active.
-- Odors are independent Uniform[0, 1) vectors (one value per glomerulus since Figure 9), so two odors share about 10% of active KCs with degree normalization. Real odor pairs overlap more: 3-octanol and 4-methylcyclohexanol, which flies discriminate easily, share about 30% of responding KCs, and training on one odor depresses responses to others in proportion to their KC overlap (Hige et al. 2015). Decoding is therefore probably easier here than in reality.
-- Depression compounds multiplicatively on repeated hits, so weight depth carries shared-KC information that may help or hurt decoding.
-- The candidate decoder assumes known, uncorrelated candidate odors.
-- Figure 1 reads exact weight depth, which real EM cannot do.
-- Figure 2 parameters are placeholders (Figure 6 uses literature values), and dropout is treated as unknown to the decoder.
-- Measurement parameters come from mouse cortical spines (L2/3 pyramidal cells), not fly Kenyon cell synapses.
-- The peeling decoder assumes `η` and the coding level are known, and it over-counts memories.
-- The odor-correlation parameter `rho` is a knob, not calibrated to real odor statistics.
-- The starting KC→MBON weights are hemibrain synapse counts from an animal with its own life experience, so they are not truly naive.
-- Input normalization is idealized.
-- Figures 1–8 draw an independent value per PN; Figure 9 uses one value per glomerulus; real odors are correlated across glomeruli
-- Real wiring is close to random wiring, with a small consistent deficit of about 1-2 AUC points (100-seed test, all four 95% intervals below zero); cause not yet known.
-- Depression strength: Figures 14 to 16 used eta = 0.6, 0.8 and 0.95 with 0.8 as the default, and Figure 17 used 0.5 to 0.7. One pairing depresses the KC-to-MBON-γ1pedc synapse by about 90% in a living fly (Hige et al. 2015) and about 55% in an isolated brain (Yamada, Davidson & Hige 2024), so the tested values span the measured range and eta = 0.6 is its weak end. Depression also differs between compartments and KC types (α2 needs a 1-minute pairing where γ1pedc needs 1 second; at α/β KC synapses it fades within about 10 minutes), and pairing KC activity with the cGMP pathway potentiates the same synapses (Yamada et al. 2024); the model has one eta, depression only and no recovery. The structural (EM-visible) fraction of the depression is unknown; Figure 17 shows results depend strongly on it.
-- Each memory weakens exactly one output channel, valence and channel are assigned at random, and learning itself is noise-free.
-- The model-based decoders are given the true measurement noise model (dropout rate, and noise level where stated); only one PN→KC and KC→MBON wiring (one animal) is used.
-- The Figure 16 sweep was run before the corresponding prediction was logged (see docs/decision_log.md).
+```bash
+python scripts/fig1_decoding_vs_memories.py
+python scripts/fig2_measurement_degradation.py
+python scripts/fig3_blind_reconstruction.py
+python scripts/fig4_peeling_vs_blend.py        # several minutes (hill-climbing)
+python scripts/fig5_correlated_odors.py
+python scripts/fig6_realistic_measurement.py
+python scripts/fetch_hemibrain_pn_kc.py        # optional; needs NEUPRINT_TOKEN; saves PN type names
+python scripts/inspect_real_wiring.py
+python scripts/fig7_real_vs_random_wiring.py
+python scripts/fig8_input_normalization.py
+python scripts/fig9_glomerular_odors.py        # needs pn_types from the fetch above
+python scripts/paired_real_vs_null.py          # reads results/fig8.csv and results/fig9.csv
+```
+
+Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs under `figures/`. `scripts/paired_real_vs_null.py` reads `results/fig8.csv` and `results/fig9.csv` and writes `results/paired_real_vs_null.csv`. `scripts/fetch_hemibrain_pn_kc.py` also needs `neuprint-python` and writes `data/hemibrain_pn_kc.npz` (synapse counts, body IDs, and PN type names aligned to `pn_ids`); `scripts/inspect_real_wiring.py` writes `results/real_wiring_stats.csv`. Figure 9 needs a fresh fetch if an older npz has no `pn_types` array.
+
+## Other limitations
+
+- k-WTA breaks ties by preferring higher KC index; harmless with continuous random odors, but binary odors or integer inputs would bias which KCs are active.
+- Depression compounds multiplicatively on repeated hits, so weight depth carries information about shared KCs that may help or hurt decoding.
+- Degree normalization is an idealized stand-in for how real KCs might compensate for their number of inputs.
+- The real PN-to-KC wiring decodes slightly worse than degree-matched random wiring (about 1 to 2 AUC points); the cause is not yet known ([docs/early_results.md](docs/early_results.md)).
+- The Figure 16 sweep was run before its prediction was logged (see [docs/decision_log.md](docs/decision_log.md)).
+- Limitations specific to Figures 1 to 9 are listed in [docs/early_results.md](docs/early_results.md).
 
 ## Roadmap
 
@@ -198,8 +191,5 @@ python scripts/make_figures_14_to_16.py         # also draws Figure 17
 - [x] Model-based decoders: hit-count likelihood, fitted baseline, per-KC firing rates (Figures 14–16)
 - [x] EM visibility of depression (Figure 17)
 - [ ] Odor similarity calibrated to measured KC overlap
-- [ ] Figure 17 at the strong end of the measured eta (about 0.9)
-- [ ] Route memories to real compartments (DAN-to-compartment map)
-- [ ] Model-mismatch tests: compartment-specific eta and lifetime, recovery, potentiation, noisy learning
-- [ ] Second animal (FlyWire) as reference animal
-- [ ] Preprint
+- [ ] Figure 17 at the strong end of the measured η (about 0.9)
+- [ ] Route memories to real compartments (DAN-to-compartment
