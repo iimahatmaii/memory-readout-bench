@@ -110,3 +110,17 @@ def test_b0_matches_fig12_s0_and_s1_seed4000_k80():
                 assert float(ra["score"]) == pytest.approx(
                     float(rb["score"]), rel=0, abs=0
                 )
+
+
+def test_baseline_stream_independent_of_fig12_microscope():
+    """No baseline stream may reuse a Figure 12 microscope stream."""
+    fig13 = _load_fig13()
+    fig12 = fig13.fig12()
+    for seed in (4000, 4001):
+        for K in (80, 640):
+            for b in range(len(fig13.BASELINES)):
+                z_b = fig13.baseline_rng(seed, K, b).standard_normal(5000)
+                for c in range(len(fig12.CONDITIONS)):
+                    z_m = fig12.measurement_rng(seed, K, c).standard_normal(5000)
+                    assert not np.allclose(z_b, z_m)
+                    assert abs(np.corrcoef(z_b, z_m)[0, 1]) < 0.1

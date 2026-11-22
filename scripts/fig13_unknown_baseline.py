@@ -99,10 +99,20 @@ def load_real_min3(path: Path = PN_NPZ) -> tuple[np.ndarray, np.ndarray]:
     return J_full[keep], kc_ids[keep]
 
 
+# Purpose tag for the baseline-perturbation stream. Figure 12 seeds its
+# microscope with SeedSequence([seed, K, cond_index]). Before this tag was
+# added, the i1.0 baseline (index 3) and the s1 microscope (condition 3) drew
+# identical random numbers, so their noise partly cancelled (corrected
+# 2026-11-23). 1301 is not used as a stream tag anywhere else in the repo.
+BASELINE_STREAM = 1301
+
+
 def baseline_rng(seed: int, K: int, baseline_index: int) -> np.random.Generator:
-    """RNG for baseline perturbation only; never touches training draws."""
+    """RNG for baseline perturbation only; never touches training or microscope draws."""
     return np.random.default_rng(
-        np.random.SeedSequence([int(seed), int(K), int(baseline_index)])
+        np.random.SeedSequence(
+            [int(seed), int(K), BASELINE_STREAM, int(baseline_index)]
+        )
     )
 
 

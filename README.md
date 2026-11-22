@@ -83,7 +83,7 @@ These figures trace how the decoders above were reached on the real output wirin
 
 ![Figure 13: unknown starting weights](figures/fig13_unknown_baseline.png)
 
-*Figure 13.* Unknown pre-learning weights. A reference animal with wide individual variation is nearly as good as the true weights, and with no reference at all the memory is still readable at light loads.
+*Figure 13.* Unknown pre-learning weights. Here the decoders get a noisy estimate of each connection's starting weight (labelled "reference" in the plot) instead of the true one. Small errors (σ up to 0.5) cost almost nothing. Large errors (σ = 1.0) cost about 0.09 AUC for the binomial decoder under typical EM noise (0.846 vs 0.935 at 80 memories). With no estimate at all, the memory is still readable at light loads (0.800).
 
 ![Figure 14: stacking and depression strength](figures/fig14_stacking.png)
 
@@ -107,7 +107,7 @@ Reconstructing stored patterns from synaptic connectivity has been studied theor
 
 ## How this was built
 
-- Python (NumPy, SciPy) with 141 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
+- Python (NumPy, SciPy) with 142 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
 - [docs/decision_log.md](docs/decision_log.md) records every modelling choice, run and result with its date; corrections are added as new rows rather than by editing old ones.
 - From Figure 12 on, a prediction with six checkable parts was written into the decision log before each run and scored afterwards: 3, 5, 4, 1, 2 and 6 of 6 parts right for Figures 12 to 17. The Figure 16 prediction was logged after its sweep had started, and the Figure 17 prediction after seeing one seed's fitted step sizes.
 - The project was built with AI assistance. Claude (Anthropic) helped design the experiments, wrote the logged predictions, and helped interpret the results and draft this README. Coding agents in the Cursor editor wrote most of the code from written specifications. I chose the direction, reviewed every plan and result, ran every experiment and kept the record.
