@@ -20,12 +20,13 @@ Given only a static connectome (wiring + synapse sizes), when can we recover wha
 
 ## Results
 
-### Current headline (Figures 14 to 16)
+### Current headline (Figures 14 to 17)
 - With exact starting weights, a decoder built from the generative model of learning (each memory weakens every active Kenyon-cell connection in one output channel by the same factor) reads memories almost perfectly: mean AUC 0.999 at 80 memories and 0.979 at 640 (with per-cell firing rates), against 0.735 for the binomial-tail decoder and 0.574 for the fractional-drop decoder at 640 (eta = 0.8). Most of the gain comes from the constraint that a learned odor must have every one of its connections in its channel weakened.
 - Without any starting weights, the same decoder with a fitted model of the spread of starting weights and per-cell firing rates is about as good as the binomial decoder given the exact starting weights: 0.931 vs 0.935 at 80 memories under typical microscope noise. With strong depression (eta = 0.95) the missing baseline is nearly free (0.990 on noise-free labels); with weak depression (eta = 0.6) it still costs (0.886).
 - Earlier rankings of the simple decoders depend on the assumed depression strength (Figure 14); the model-based decoder with a known baseline does not.
 - Real starting weights are not lognormal (median KS statistic 0.174 across 36 channels), so a reference animal's lognormal parameters do not help over a self-fitted spread. The decoder's estimate of the depression factor itself is unreliable even when memory detection is excellent.
-- All of this is in simulation: depression strength is assumed, each memory weakens one channel, and learning is noise-free. See Known limitations.
+- Measured dopamine-induced depression at these synapses is about 61% after one pairing (eta about 0.6; Yamada, Davidson & Hige 2024) and is presynaptic, so it may not fully change synapse sizes seen in EM. Figure 17 varies the fraction v of the depression that is structurally visible. With exact sizes and known starting weights any visible change suffices, but with realistic noise and no starting weights the model-based decoder scores 0.829 at full visibility and 0.602 at half (eta 0.6, 160 memories). Readability then depends mainly on how much of the depression is structural, which has not been measured.
+- All of this is in simulation: each memory weakens one channel, learning is noise-free, and the structural visibility of depression is unknown. See Known limitations.
 
 The key findings below come from the earlier, simpler model (Figures 1 to 9).
 
@@ -100,7 +101,7 @@ With glomerular odors, real wiring is close to random wiring, with a small consi
 
 *Figure 13.* Unknown starting weights. A reference animal with wide individual variation is nearly as good as the true baseline, and with no reference at all the memory is still readable at light loads.
 
-### Figures 14 to 16
+### Figures 14 to 17
 ![Figure 14: stacking and depression strength](figures/fig14_stacking.png)
 *Figure 14.* Repeated weakening of the same connection ("stacking") is a main reason the fractional-drop decoder improves when weights are reduced to weakened/not labels; the gain shrinks as depression gets stronger. With strong depression (eta = 0.95) the fractional decoder beats the binomial decoder at up to 320 memories, so the ranking of the simple decoders depends on eta.
 
@@ -112,6 +113,9 @@ With glomerular odors, real wiring is close to random wiring, with a small consi
 
 ![Figure 16b: by depression strength](figures/fig16_eta.png)
 *Figure 16b.* The same comparison on noise-free labels at three depression strengths. The missing baseline is nearly free with strong depression and still costly with weak depression.
+
+![Figure 17: how visible must depression be in EM](figures/fig17_visibility.png)
+*Figure 17.* Readability against the fraction v of the depression that is visible in EM (eta = 0.6, 160 memories). Left, graded: every weakened synapse looks partly smaller. Right, all-or-none: each weakening leaves a full mark or none; dashed lines are decoders told v. With exact sizes and known starting weights any visible change suffices; with noise, and especially without starting weights, readability falls steeply as visibility drops.
 
 ## How to run
 
@@ -149,7 +153,7 @@ python scripts/paired_real_vs_null.py          # reads results/fig8.csv and resu
 - Input normalization is idealized.
 - Figures 1–8 draw an independent value per PN; Figure 9 uses one value per glomerulus; real odors are correlated across glomeruli
 - Real wiring is close to random wiring, with a small consistent deficit of about 1-2 AUC points (100-seed test, all four 95% intervals below zero); cause not yet known.
-- Depression strength (eta = 0.6, 0.8, 0.95) is assumed, not taken from measurements of dopamine-induced KC→MBON depression; the decoder ranking of the simple decoders depends on it.
+- Depression strength: Figures 14 to 16 used eta = 0.6, 0.8 and 0.95 with 0.8 as the default; the measured value for one pairing is about 0.6 (Yamada, Davidson & Hige 2024), so the eta = 0.6 results are the most realistic. The structural (EM-visible) fraction of the depression is unknown; Figure 17 shows results depend strongly on it.
 - Each memory weakens exactly one output channel, valence and channel are assigned at random, and learning itself is noise-free.
 - The model-based decoders are given the true measurement noise model (dropout rate, and noise level where stated); only one PN→KC and KC→MBON wiring (one animal) is used.
 - The Figure 16 sweep was run before the corresponding prediction was logged (see docs/decision_log.md).
