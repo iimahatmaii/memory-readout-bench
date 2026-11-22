@@ -5,8 +5,8 @@
 **Main result, in this model:** the limit is set less by the decoder than by biology.
 
 - A decoder that models how memories are written, and how often each Kenyon cell fires, recovers learned odors almost perfectly from exact synapse sizes when the pre-learning weights are known: AUC 0.9998 at 80 stored memories and 0.979 at 640 (chance is 0.5).
-- It does not need the animal's pre-learning weights. Modelling their spread gives AUC 0.931 at 80 memories under realistic EM noise, the same as a simpler decoder that is given the true pre-learning weights (0.935).
-- What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with realistic noise and no pre-learning weights falls to 0.60 at 160 memories. That fraction has not been measured.
+- Without the animal's pre-learning weights, modelling their spread still gives AUC 0.931 at 80 memories under typical EM noise, against 0.993 when the same decoder is given the true pre-learning weights. This assumes each weakened synapse looks clearly smaller in EM.
+- What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with typical noise and no pre-learning weights falls to 0.60 at 160 memories (at `η = 0.6`, the weak end of the measured range). That fraction has not been measured.
 
 **Status:** work in progress; simulation only; not peer reviewed. The best decoder shares the model's assumptions, so its scores are upper bounds (see [What this does not show](#what-this-does-not-show)).
 
@@ -18,7 +18,7 @@ Each run simulates one fly:
 2. The decoder receives the input wiring, the KC-to-output synapse weights after learning (exact, or degraded as EM would degrade them), and an unlabelled list of `2K` candidate odors: the `K` learned ones and `K` distractors that were never learned.
 3. It scores every candidate. Performance is the conditioned AUC: the probability that a randomly chosen learned odor scores higher than a randomly chosen distractor (0.5 = chance, 1 = perfect). Decoders also name the channel each odor was learned in.
 
-Results are means over 50 independent runs (seeds) per condition, 20 for Figure 17, and decoders are compared on the same runs.
+Results are means over 50 independent runs (seeds) per condition (Figure 17: 20, or 10 for its model-based decoders at `η` = 0.5 and 0.7), and decoders are compared on the same runs.
 
 This is a recognition task (is this odor stored?), not recall (what is stored?), because the decoder is given the candidates. That is also the form of the simplest real test: train some flies on odor A and others on odor B, then ask which odor each connectome stored. Early experiments without a candidate list are in [docs/early_results.md](docs/early_results.md).
 
@@ -33,6 +33,14 @@ Why 80 to 640 memories? A lab fly is trained on one or two odors, but its synaps
 - **Measurement.** The decoder sees exact weights, or weakened/not-weakened labels, with lognormal size noise (`σ = 0.52`, "typical", or `σ = 1.04`, "heavy") and missed synapses (11% or 22%). The typical values come from EM of mouse cortex (Dorkenwald et al. 2022); heavy is twice typical. Figure 17 adds a visibility `v`: the fraction of the weakening that shows up as a change in size.
 - **Decoders.** Two simple ones: the fractional drop in an odor's drive into each channel, and a binomial test of how many of the odor's synapses look weakened. And a model-based one: the likelihood ratio of "learned in this channel" against "not learned", from a model of the hidden hit counts `h`, with per-KC firing rates and, when the pre-learning weights are unknown, a per-channel lognormal model of them fitted by expectation–maximization.
 
+**What each decoder is told.** All decoders get the true input wiring, so they compute each candidate odor's exact KC code (real KC responses vary from trial to trial; this has not been tested yet), and they know which KC–MBON pairs are connected.
+
+| Decoder | Pre-learning weights | Also told |
+| --- | --- | --- |
+| Fractional, binomial | True `W0`, or each channel's median observed weight | Binomial: a synapse counts as weakened below half of `W0` |
+| Model-based, `W0` known | True `W0` | The learning rule and `η`; the measurement's noise level and dropout rate; per-KC firing rates estimated from the model's own odor distribution (where stated) |
+| Model-based, `W0` unknown | A lognormal per channel, fitted to the observed weights | The learning rule; the dropout rate; on labels, the size of a weakened label (0.2 of the starting size); on exact sizes the step is fitted; per-KC firing rates as above |
+
 ## Main results
 
 ### 1. The information is there, and simple decoders leave most of it unused (Figure 15)
@@ -45,7 +53,7 @@ With exact weights and known pre-learning weights (`η = 0.8`), the model-based 
 
 ![Figure 16: reading memories without the pre-learning weights](figures/fig16_no_baseline.png)
 
-Without pre-learning weights, on weakened/not-weakened labels with typical EM noise and 80 memories, the model-based decoder scores 0.931, against 0.935 for the binomial decoder given the exact pre-learning weights. Plugging in each channel's median weight instead is brittle (0.56 at 80 memories, `η = 0.6`, noise-free labels). A reference animal's lognormal parameters do not help, because real synapse counts are not lognormal (median Kolmogorov–Smirnov statistic 0.174 across the 36 channels).
+Without pre-learning weights, on weakened/not-weakened labels with typical EM noise, the model-based decoder scores 0.931 at 80 memories and 0.725 at 640. Given the true pre-learning weights, the same decoder scores 0.993 and 0.834, so not knowing them costs about 0.06 to 0.11 AUC. These label results assume every weakened synapse looks clearly smaller in EM (0.2 of its starting size) whatever `η` is; Figure 17 shows what happens when less of the weakening is visible. Plugging in each channel's median weight instead is brittle (0.56 at 80 memories, `η = 0.6`, noise-free labels). Giving the decoder the true lognormal parameters of this fly's pre-learning weights, instead of fitting them, helps a little under noise (+0.02 to +0.03) and can hurt on exact sizes at weak depression (down to −0.06), because real synapse counts are not lognormal (median Kolmogorov–Smirnov statistic 0.174 across the 36 channels).
 
 ![Figure 16b: by depression strength](figures/fig16_eta.png)
 
@@ -92,8 +100,8 @@ These figures trace how the decoders above were reached on the real output wirin
 ## What this does not show
 
 1. **Recognition, not recall.** The decoder ranks a given list of candidate odors. Without a list, the early toy model rebuilds a single memory from the wiring (centered cosine 0.92), but ten memories blend (0.39; [docs/early_results.md](docs/early_results.md)).
-2. **The scores are upper bounds.** The model-based decoder assumes the same learning rule that generated the data and is told the measurement's dropout rate (and noise level where stated). Two mismatches have been tested: real pre-learning weights are not lognormal (the decoder still works), and all-or-none visibility (it fails unless told `v`). Systematic mismatch tests are next.
-3. **Odors are less similar than real ones.** Two model odors share about 10% of their active KCs. 3-octanol and 4-methylcyclohexanol, which flies tell apart easily, share about 30% (Hige et al. 2015). More similar distractors are harder to reject, so these AUCs are probably optimistic.
+2. **The scores are upper bounds.** The model-based decoder assumes the same learning rule that generated the data and is told what the table in [Model](#model) lists, including each candidate odor's exact KC code. Two mismatches have been tested: real pre-learning weights are not lognormal (the decoder still works), and all-or-none visibility (it fails unless told `v`). Systematic mismatch tests are next, starting with errors in the KC code.
+3. **Odors are less similar than real ones.** Two model odors share about 10% of their active KCs. 3-octanol and 4-methylcyclohexanol, which flies tell apart easily, share about 30% (Hige et al. 2015). How much more similar distractors would lower these AUCs has not yet been measured in this model.
 4. **Learning is simplified.** Each memory weakens one randomly chosen channel, by the same factor, permanently and without noise. One pairing weakens the KC-to-MBON-γ1pedc synapse by about 90% in a living fly (Hige et al. 2015) and about 55% in an isolated brain (Yamada, Davidson & Hige 2024), so the tested `η` values span the measured range. Real depression also differs between compartments and KC types, fades within about 10 minutes at some synapses, and coexists with a slower potentiation (Yamada et al. 2024).
 5. **The measurement is borrowed, and there is one animal.** The EM noise parameters come from mouse cortex, not fly. Whether the weakening is structurally visible is unknown. All results use one fly's wiring, whose "pre-learning" weights already carry that fly's own experience.
 
