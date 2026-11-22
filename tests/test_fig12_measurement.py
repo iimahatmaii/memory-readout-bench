@@ -128,4 +128,5 @@ def test_s0_matches_fig11_seed4000_k80():
         for ra, rb in zip(a, b):
             assert int(ra["true_channel"]) == int(rb["true_channel"])
             assert int(ra["pred_channel"]) == int(rb["pred_channel"])
-            assert float(ra["score"]) == pytest.approx(float(rb["score"]), rel=0, abs=0)
+            # Scores can differ in the last bit across platforms (BLAS/OS); 1e-12 is far below any meaningful difference.
+            assert float(ra["score"]) == pytest.approx(float(rb["score"]), rel=0, abs=1e-12)
