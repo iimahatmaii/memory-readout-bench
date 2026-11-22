@@ -6,8 +6,9 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 from scipy.special import gammaln, logsumexp, ndtr
 
-from mrb.circuit import F, NORMALIZE_NONE, encode_odors, n_active_kcs
+from mrb.circuit import F, NORMALIZE_DEGREE, NORMALIZE_NONE, encode_odors, n_active_kcs
 from mrb.learning import APPROACH, AVOID, ETA, PUNISH, REWARD
+from mrb.odors import sample_glomerular_odors
 
 # Floor and ceiling for the background weakened fraction q_m so log(q) and
 # log(1-q) stay finite when a channel is fully naive or fully depressed.
@@ -20,6 +21,25 @@ _LAM_HI = 10.0
 _HMAX_TOL = 1e-6
 _KIND_CONTINUOUS = "continuous"
 _KIND_LABELS = "labels"
+# Figure 16 firing-rate draw: fixed seed, not a training seed and not K or eta.
+FIRING_N_ODORS = 10_000
+FIRING_SEED = 16
+_PRIOR_MAX_ITER = 40
+_PRIOR_LL_TOL = 1e-6
+_TAU_LO = 1e-3
+_TAU_HI = 5.0
+_R_LO = 0.02
+_R_HI = 0.98
+# One shared start. Starts at 0.05, 0.2, and 0.5 recover the same synthetic
+# r, and three starts put one K=640 seed over the 90 s budget (94.5 s).
+_R_STARTS = (0.2,)
+_PRIOR_H_TOL = 1e-8
+_MIN_SYNAPSES_PRIOR = 2
+_SLOPE_DEN_EPS = 1e-8
+_MODE_FIT = "fit"
+_MODE_REF = "ref"
+_RATES_CHANNEL = "channel"
+_RATES_KC = "per_kc"
 
 
 def binomial_upper_tail_neglog10(n: int, x: int, q: float) -> float:
@@ -684,6 +704,137 @@ def _log_poisson_pmf(h: np.ndarray, lam: float) -> np.ndarray:
     return -lam + h * np.log(lam) - gammaln(h + 1.0)
 
 
+def _log_poisson_pmf_vec(h: np.ndarray, lam: np.ndarray) -> np.ndarray:
+    """Log Poisson pmf with a separate rate on each synapse.
+
+    Biologically: Kenyon cells that fire more often collect more background
+    hits, so each contact has its own Poisson mean. A rate of 0 can only
+    produce ``h = 0``.
+    """
+    h_arr = np.asarray(h, dtype=float).ravel()
+    lam_arr = np.asarray(lam, dtype=float).ravel()
+    if h_arr.shape != lam_arr.shape:
+        raise ValueError(
+            f"h and lam must share shape, got {h_arr.shape} and {lam_arr.shape}"
+        )
+    out = np.full(h_arr.shape, -np.inf, dtype=float)
+    zero = lam_arr <= 0.0
+    out[zero & (h_arr == 0.0)] = 0.0
+    pos = ~zero
+    if np.any(pos):
+        out[pos] = (
+            -lam_arr[pos]
+            + h_arr[pos] * np.log(lam_arr[pos])
+            - gammaln(h_arr[pos] + 1.0)
+        )
+    return out
+
+
+def _finite_log_arr(p: np.ndarray, floor: float) -> np.ndarray:
+    """Elementwise ``log(p)`` with ``floor`` where ``p`` is not positive."""
+    arr = np.asarray(p, dtype=float)
+    out = np.full(arr.shape, float(floor), dtype=float)
+    ok = arr > 0.0
+    out[ok] = np.log(arr[ok])
+    return out
+
+
+def _kc_rate_weights(
+    p: np.ndarray | None, mask: np.ndarray
+) -> tuple[str, np.ndarray | None]:
+    """Relative firing weights on one channel's anatomical synapses.
+
+    Biologically: the channel's mean background rate is shared out in
+    proportion to how often each Kenyon cell fires. Equal probabilities,
+    or no probability vector, keep the Figure 15 one-rate model.
+
+    Returns ``('equal', None)``, ``('skip', None)`` when the mean firing
+    probability on this channel is 0, or ``('rates', weights)``.
+    """
+    if p is None:
+        return "equal", None
+    pc = np.asarray(p, dtype=float)[mask]
+    if pc.size == 0:
+        return "equal", None
+    pbar = float(pc.mean())
+    if not np.isfinite(pbar) or pbar <= 0.0:
+        return "skip", None
+    weights = pc / pbar
+    if np.allclose(weights, 1.0):
+        return "equal", None
+    return "rates", weights
+
+
+def estimate_lambda_mle_labels_rates(
+    weakened: np.ndarray,
+    weights: np.ndarray,
+    p0: float,
+    p1: float,
+) -> float:
+    """MLE of the mean Poisson rate when each synapse has its own rate.
+
+    Biologically: a contact on a rarely firing Kenyon cell is weakened less
+    often than one on a cell that wins k-WTA often. The mean rate ``lambda``
+    is scaled by ``weights`` (mean 1 on this channel) before the label
+    emission of Figure 15 is applied.
+
+    Parameters
+    ----------
+    weakened : boolean label per anatomical synapse.
+    weights : nonnegative relative rates, same length. Synapses with weight
+        0 are ignored by the likelihood.
+    p0, p1 : P(weakened | h=0) and P(weakened | h>=1).
+
+    Returns
+    -------
+    lam : MLE of the channel-mean rate, in ``[_LAM_LO, _LAM_HI]``.
+    """
+    weak = np.asarray(weakened, dtype=bool).ravel()
+    w = np.asarray(weights, dtype=float).ravel()
+    if weak.shape != w.shape:
+        raise ValueError(
+            f"weakened and weights must share shape, got {weak.shape} and {w.shape}"
+        )
+    pos = w > 0.0
+    if not np.any(pos):
+        return _LAM_LO
+    weak = weak[pos]
+    w = w[pos]
+
+    def nll(lam: float) -> float:
+        rho = float(lam) * w
+        e = np.exp(-rho)
+        p_w = p0 * e + p1 * (1.0 - e)
+        p_u = 1.0 - p_w
+        p_w = np.clip(p_w, 1e-300, 1.0)
+        p_u = np.clip(p_u, 1e-300, 1.0)
+        terms = np.where(weak, np.log(p_w), np.log(p_u))
+        return -float(np.sum(terms))
+
+    result = minimize_scalar(
+        nll,
+        bounds=(_LAM_LO, _LAM_HI),
+        method="bounded",
+        options={"xatol": 1e-12},
+    )
+    return float(result.x)
+
+
+def _lambda_from_hit_counts(h: np.ndarray, weights: np.ndarray) -> float:
+    """Poisson MLE ``sum(h) / sum(weights)`` clipped to the Figure 15 bounds.
+
+    Biologically: with a separate rate proportional to KC firing, the channel's
+    mean rate is still the average hit count when the weights average to 1.
+    """
+    h_arr = np.asarray(h, dtype=float).ravel()
+    w = np.asarray(weights, dtype=float).ravel()
+    pos = w > 0.0
+    if not np.any(pos):
+        return _LAM_LO
+    lam = float(np.sum(h_arr[pos]) / np.sum(w[pos]))
+    return float(min(max(lam, _LAM_LO), _LAM_HI))
+
+
 def candidate_odor_decode_channels_likelihood(
     W_obs: np.ndarray,
     W0_hat: np.ndarray,
@@ -694,6 +845,7 @@ def candidate_odor_decode_channels_likelihood(
     dropout: float = 0.0,
     ratio: float = 0.2,
     llr_floor: float = LLR_FLOOR,
+    p: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Score KC codes by a Poisson hit-count log-likelihood ratio.
 
@@ -729,6 +881,10 @@ def candidate_odor_decode_channels_likelihood(
     eta : assumed depression strength; used only for continuous ``h_hat``.
     sigma, dropout, ratio : Figure 12 microscope parameters for labels.
     llr_floor : clamp for zero-probability log terms (default ``log(1e-12)``).
+    p : optional per-KC firing probability, shape (n_kc,). When given, synapse
+        ``(i, m)`` has background rate ``lambda_m * p_i / mean(p)`` on that
+        channel's anatomical contacts. Omitted ``p``, and a channel whose
+        ``p`` values are equal, are the one-rate Figure 15 decoder.
 
     Returns
     -------
@@ -753,6 +909,13 @@ def candidate_odor_decode_channels_likelihood(
     n_channels, n_kc = W_arr.shape
     if k.shape[1] != n_kc:
         raise ValueError(f"k_active width {k.shape[1]} != W columns {n_kc}")
+    p_arr: np.ndarray | None = None
+    if p is not None:
+        p_arr = np.asarray(p, dtype=float).ravel()
+        if p_arr.shape != (n_kc,):
+            raise ValueError(f"p must have shape ({n_kc},), got {p_arr.shape}")
+        if not np.all(np.isfinite(p_arr)) or np.any(p_arr < 0.0):
+            raise ValueError("p must be finite and nonnegative")
 
     connected = W0_arr > 0.0
     active = (k > 0.0).astype(float)
@@ -767,19 +930,36 @@ def candidate_odor_decode_channels_likelihood(
             n_conn = int(mask.sum())
             if n_conn == 0:
                 continue
-            n_weak = int(weakened[m, mask].sum())
-            lam = estimate_lambda_mle_labels(n_weak, n_conn, p0, p1)
-            e = float(np.exp(-lam))
-            p_w0 = p0 * e + p1 * (1.0 - e)
-            p_u0 = 1.0 - p_w0
-            log_w1 = _finite_log(p1, floor)
-            log_u1 = _finite_log(1.0 - p1, floor)
-            log_w0 = _finite_log(p_w0, floor)
-            log_u0 = _finite_log(p_u0, floor)
-            llr_w = log_w1 - log_w0
-            llr_u = log_u1 - log_u0
+            mode_w, weights = _kc_rate_weights(p_arr, mask)
+            if mode_w == "skip":
+                continue
             row = np.zeros(n_kc, dtype=float)
-            row[mask] = np.where(weakened[m, mask], llr_w, llr_u)
+            if mode_w == "equal":
+                n_weak = int(weakened[m, mask].sum())
+                lam = estimate_lambda_mle_labels(n_weak, n_conn, p0, p1)
+                e = float(np.exp(-lam))
+                p_w0 = p0 * e + p1 * (1.0 - e)
+                p_u0 = 1.0 - p_w0
+                log_w1 = _finite_log(p1, floor)
+                log_u1 = _finite_log(1.0 - p1, floor)
+                log_w0 = _finite_log(p_w0, floor)
+                log_u0 = _finite_log(p_u0, floor)
+                llr_w = log_w1 - log_w0
+                llr_u = log_u1 - log_u0
+                row[mask] = np.where(weakened[m, mask], llr_w, llr_u)
+            else:
+                assert weights is not None
+                weak_m = weakened[m, mask]
+                lam = estimate_lambda_mle_labels_rates(weak_m, weights, p0, p1)
+                rho = lam * weights
+                e = np.exp(-rho)
+                p_w0 = p0 * e + p1 * (1.0 - e)
+                p_u0 = 1.0 - p_w0
+                log_w1 = _finite_log(p1, floor)
+                log_u1 = _finite_log(1.0 - p1, floor)
+                log_w0 = _finite_log_arr(p_w0, floor)
+                log_u0 = _finite_log_arr(p_u0, floor)
+                row[mask] = np.where(weak_m, log_w1 - log_w0, log_u1 - log_u0)
             llr[m] = row
     else:
         h_hat = continuous_hit_hat(W_arr, W0_arr, eta)
@@ -787,13 +967,26 @@ def candidate_odor_decode_channels_likelihood(
             mask = connected[m]
             if not np.any(mask):
                 continue
+            mode_w, weights = _kc_rate_weights(p_arr, mask)
+            if mode_w == "skip":
+                continue
             h_m = h_hat[m, mask]
-            lam = estimate_lambda_mle_continuous(h_m)
-            log_p0 = _log_poisson_pmf(h_m, lam)
-            log_p1 = np.full(h_m.shape, floor, dtype=float)
-            pos = h_m >= 1
-            if np.any(pos):
-                log_p1[pos] = _log_poisson_pmf(h_m[pos] - 1, lam)
+            if mode_w == "equal":
+                lam = estimate_lambda_mle_continuous(h_m)
+                log_p0 = _log_poisson_pmf(h_m, lam)
+                log_p1 = np.full(h_m.shape, floor, dtype=float)
+                pos = h_m >= 1
+                if np.any(pos):
+                    log_p1[pos] = _log_poisson_pmf(h_m[pos] - 1, lam)
+            else:
+                assert weights is not None
+                lam = _lambda_from_hit_counts(h_m, weights)
+                rho = lam * weights
+                log_p0 = _log_poisson_pmf_vec(h_m, rho)
+                log_p1 = np.full(h_m.shape, floor, dtype=float)
+                pos = h_m >= 1
+                if np.any(pos):
+                    log_p1[pos] = _log_poisson_pmf_vec(h_m[pos] - 1.0, rho[pos])
             log_p0 = np.where(np.isfinite(log_p0), log_p0, floor)
             log_p1 = np.where(np.isfinite(log_p1), log_p1, floor)
             row = np.zeros(n_kc, dtype=float)
@@ -805,4 +998,978 @@ def candidate_odor_decode_channels_likelihood(
     pred_channel = np.argmax(channel_scores, axis=1).astype(int)
     scores_lse = logsumexp(channel_scores, axis=1)
     return scores, pred_channel, scores_lse
+
+
+def estimate_kc_firing_probability(
+    J: np.ndarray,
+    glomeruli: np.ndarray,
+    rng: np.random.Generator,
+    n_odors: int = FIRING_N_ODORS,
+    f: float = F,
+    normalize: str = NORMALIZE_DEGREE,
+) -> np.ndarray:
+    """Probability each Kenyon cell wins k-WTA on a random glomerular odor.
+
+    Biologically: background depression lands on cells that fire. ``p_i`` is
+    that firing probability under the same odor family and k-WTA rule used
+    to store memories. It does not depend on how many memories were stored
+    or on the depression strength.
+
+    Parameters
+    ----------
+    J : PN→KC connectivity, shape (n_kc, n_pn).
+    glomeruli : glomerulus label for each PN column.
+    rng : Generator for the odor draws. A second Generator with the same
+        seed returns the same probabilities. This draw is separate from
+        training.
+    n_odors : how many odors to average. Figure 16 uses 10,000.
+    f : KC coding level passed to ``encode_odors``.
+    normalize : KC input normalization passed to ``encode_odors``.
+
+    Returns
+    -------
+    p : shape (n_kc,). Fraction of the ``n_odors`` draws on which each KC
+        was active.
+    """
+    if not isinstance(rng, np.random.Generator):
+        raise TypeError("rng must be an np.random.Generator")
+    if int(n_odors) < 1:
+        raise ValueError(f"n_odors must be >= 1, got {n_odors}")
+    odors = sample_glomerular_odors(int(n_odors), glomeruli, rng=rng)
+    codes = encode_odors(J, odors, f=f, normalize=normalize)
+    return np.asarray(codes, dtype=float).mean(axis=0)
+
+
+def reference_log_w0(W0: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Mean and standard deviation of log synapse counts on each channel.
+
+    Biologically: a reference animal tells the decoder how naive KC→MBON
+    counts are distributed in a compartment, not the count of each synapse
+    in the animal being read. ``mu`` and ``s`` are the mean and standard
+    deviation of that channel's positive log counts, dividing by n.
+
+    Parameters
+    ----------
+    W0 : naive synapse counts, shape (n_channels, n_kc).
+
+    Returns
+    -------
+    mu, s, n : each shape (n_channels,). Channels with no positive counts
+        have ``mu`` and ``s`` set to nan and ``n`` set to 0.
+    """
+    W = np.asarray(W0, dtype=float)
+    if W.ndim != 2:
+        raise ValueError(f"W0 must be 2-D, got shape {W.shape}")
+    n_channels = W.shape[0]
+    mu = np.full(n_channels, np.nan, dtype=float)
+    s = np.full(n_channels, np.nan, dtype=float)
+    n = np.zeros(n_channels, dtype=int)
+    for m in range(n_channels):
+        positive = W[m] > 0.0
+        count = int(positive.sum())
+        n[m] = count
+        if count == 0:
+            continue
+        y = np.log(W[m, positive])
+        mu[m] = float(y.mean())
+        s[m] = float(y.std(ddof=0))
+    return mu, s, n
+
+
+def _log_normal(y: np.ndarray, mean: np.ndarray | float, tau: float) -> np.ndarray:
+    """Log density of a normal with standard deviation ``tau``."""
+    scale = float(tau)
+    if scale <= 0.0:
+        raise ValueError(f"tau must be > 0, got {tau}")
+    z = (np.asarray(y, dtype=float) - mean) / scale
+    return -0.5 * np.log(2.0 * np.pi) - np.log(scale) - 0.5 * z * z
+
+
+def _log_poisson_grid(h: np.ndarray, rho: np.ndarray) -> np.ndarray:
+    """Log Poisson pmf, shape (n_synapses, n_counts).
+
+    Biologically: each contact draws its own background hit count. A rate
+    of 0 puts all mass on zero hits.
+    """
+    counts = np.asarray(h, dtype=float).ravel()
+    rates = np.asarray(rho, dtype=float).ravel()
+    gl = gammaln(counts + 1.0)
+    logp = np.full((rates.size, counts.size), -np.inf, dtype=float)
+    if counts.size == 0:
+        return logp
+    zero = rates <= 0.0
+    if np.any(zero) and counts[0] == 0.0:
+        logp[zero, 0] = 0.0
+    pos = ~zero
+    if np.any(pos):
+        rp = rates[pos]
+        logp[pos, :] = (
+            -rp[:, None] + np.log(rp)[:, None] * counts[None, :] - gl[None, :]
+        )
+    return logp
+
+
+def _mean_h_at_least_one(rho: np.ndarray) -> np.ndarray:
+    """E[h | h >= 1] for a Poisson with mean ``rho``. The limit at 0 is 1."""
+    rates = np.asarray(rho, dtype=float)
+    out = np.ones(rates.shape, dtype=float)
+    pos = rates > 1e-8
+    out[pos] = rates[pos] / -np.expm1(-rates[pos])
+    return out
+
+
+def _as_channel_values(
+    value: np.ndarray | float | None, n_channels: int, name: str
+) -> np.ndarray | None:
+    """Broadcast a scalar or a per-channel vector to shape (n_channels,)."""
+    if value is None:
+        return None
+    arr = np.asarray(value, dtype=float)
+    if arr.ndim == 0:
+        return np.full(n_channels, float(arr), dtype=float)
+    flat = arr.ravel()
+    if flat.shape != (n_channels,):
+        raise ValueError(
+            f"{name} must be a scalar or shape ({n_channels},), got {flat.shape}"
+        )
+    return flat
+
+
+def _pack_prior_channels(
+    W_obs: np.ndarray,
+    connected: np.ndarray,
+    p: np.ndarray | None,
+    rates: str,
+) -> list[dict[str, object] | None]:
+    """Log observed size and relative firing weight of each anatomical synapse.
+
+    Biologically: contacts with no anatomy are absent. A channel whose
+    Kenyon cells never fire under ``rates='per_kc'`` is marked skip so it
+    cannot contribute a hit-rate.
+    """
+    W = np.asarray(W_obs, dtype=float)
+    conn = np.asarray(connected, dtype=bool)
+    if W.shape != conn.shape or W.ndim != 2:
+        raise ValueError(
+            f"W_obs and connected must share shape (n_channels, n_kc), "
+            f"got {W.shape} and {conn.shape}"
+        )
+    if np.any(conn & ~(W > 0.0)):
+        raise ValueError("connected synapses must have positive observed weight")
+    n_channels, n_kc = W.shape
+    p_arr: np.ndarray | None = None
+    if rates == _RATES_KC:
+        if p is None:
+            raise ValueError("per-KC rates require a firing-probability vector")
+        p_arr = np.asarray(p, dtype=float).ravel()
+        if p_arr.shape != (n_kc,):
+            raise ValueError(f"p must have shape ({n_kc},), got {p_arr.shape}")
+        if not np.all(np.isfinite(p_arr)) or np.any(p_arr < 0.0):
+            raise ValueError("p must be finite and nonnegative")
+    elif rates != _RATES_CHANNEL:
+        raise ValueError(
+            f"rates must be {_RATES_CHANNEL!r} or {_RATES_KC!r}, got {rates!r}"
+        )
+    packed: list[dict[str, object] | None] = []
+    for m in range(n_channels):
+        idx = np.flatnonzero(conn[m])
+        n = int(idx.size)
+        if n == 0:
+            packed.append(None)
+            continue
+        y = np.log(W[m, idx])
+        skip = False
+        if rates == _RATES_CHANNEL or p_arr is None:
+            w = np.ones(n, dtype=float)
+        else:
+            pc = p_arr[idx]
+            pbar = float(pc.mean())
+            if not np.isfinite(pbar) or pbar <= 0.0:
+                w = np.ones(n, dtype=float)
+                skip = True
+            else:
+                w = pc / pbar
+        packed.append({"m": m, "idx": idx, "y": y, "w": w, "n": n, "skip": skip})
+    return packed
+
+
+def _usable_channels(
+    packed: list[dict[str, object] | None],
+) -> list[dict[str, object]]:
+    """Channels with at least two anatomical synapses and a usable rate."""
+    out: list[dict[str, object]] = []
+    for ch in packed:
+        if ch is None or bool(ch["skip"]):
+            continue
+        if int(ch["n"]) < _MIN_SYNAPSES_PRIOR:
+            continue
+        out.append(ch)
+    return out
+
+
+def _log_emit_continuous(
+    y: np.ndarray,
+    counts: np.ndarray,
+    mu: float,
+    tau: float,
+    slope: float,
+    dropout: float,
+) -> np.ndarray:
+    """Log P(y | h) for a continuous readout. Shape (n_synapses, n_counts).
+
+    Biologically: each hit multiplies the naive size by ``r``, which shifts
+    log size by ``h * log(r)``. Dropout drops that shift but keeps the
+    measurement noise, so both mixture components share ``tau``.
+    """
+    means = float(mu) + np.asarray(counts, dtype=float) * float(slope)
+    kept = _log_normal(y[:, None], means[None, :], tau)
+    d = float(dropout)
+    if d <= 0.0:
+        return kept
+    if d >= 1.0:
+        return np.broadcast_to(_log_normal(y, mu, tau)[:, None], kept.shape).copy()
+    dropped = _log_normal(y, mu, tau)[:, None]
+    return np.logaddexp(np.log1p(-d) + kept, np.log(d) + dropped)
+
+
+def _continuous_loglik_channel(
+    y: np.ndarray,
+    w: np.ndarray,
+    mu: float,
+    tau: float,
+    lam: float,
+    slope: float,
+    dropout: float,
+    cutoff: int | None = None,
+) -> tuple[float, np.ndarray, np.ndarray]:
+    """Marginal log-likelihood and posterior hit moments on one channel.
+
+    Biologically: under the background hypothesis each contact's hit count
+    is Poisson with mean ``lam * weight``, and the observed log size is the
+    normal mixture integrating out the unknown naive count. ``cutoff`` fixes
+    the highest hit count so two parameter values can be compared on the
+    same truncated sum.
+    """
+    rho = float(lam) * np.asarray(w, dtype=float)
+    if cutoff is None:
+        rho_max = float(np.max(rho)) if rho.size else 0.0
+        cutoff = poisson_hmax(max(rho_max, 0.0), tol=_PRIOR_H_TOL)
+    counts = np.arange(int(cutoff) + 1, dtype=float)
+    log_joint = _log_emit_continuous(y, counts, mu, tau, slope, dropout)
+    log_joint = log_joint + _log_poisson_grid(counts, rho)
+    total = float(np.sum(logsumexp(log_joint, axis=1)))
+    peak = np.max(log_joint, axis=1, keepdims=True)
+    gamma = np.exp(log_joint - peak)
+    gamma /= np.maximum(gamma.sum(axis=1, keepdims=True), 1e-300)
+    mean_h = gamma @ counts
+    mean_h2 = gamma @ (counts * counts)
+    return total, mean_h, mean_h2
+
+
+def _labels_component_logs(
+    y: np.ndarray,
+    mu: float,
+    tau: float,
+    log_ratio: float,
+    dropout: float,
+    rho: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Background log-likelihood and the two posteriors on a labels channel.
+
+    Biologically: a labels microscope puts every hit count of at least one
+    at the same depressed size. Dropout moves that observation back to the
+    naive log-size, still with measurement noise. ``p_ge1`` is the posterior
+    that the contact was hit at least once. ``gamma_d`` is the posterior
+    that the observation sits on the depressed size, which is smaller than
+    ``p_ge1`` when dropout can hide a hit.
+
+    Returns
+    -------
+    log_marg, log_py1, p_ge1, gamma_d
+    """
+    obs = np.asarray(y, dtype=float)
+    rates = np.asarray(rho, dtype=float)
+    log_phi_n = _log_normal(obs, mu, tau)
+    log_phi_d = _log_normal(obs, float(mu) + float(log_ratio), tau)
+    d = float(dropout)
+    if d <= 0.0:
+        log_py1 = log_phi_d
+    elif d >= 1.0:
+        log_py1 = log_phi_n
+    else:
+        log_py1 = np.logaddexp(np.log1p(-d) + log_phi_d, np.log(d) + log_phi_n)
+    log_py0 = log_phi_n
+    log_pi0 = -rates
+    log_1mpi0 = np.log(-np.expm1(-rates))
+    log_marg = np.logaddexp(log_pi0 + log_py0, log_1mpi0 + log_py1)
+    p_ge1 = np.exp(log_1mpi0 + log_py1 - log_marg)
+    if d >= 1.0:
+        gamma_d = np.zeros(obs.shape, dtype=float)
+    else:
+        log_b = log_1mpi0 + (0.0 if d <= 0.0 else np.log1p(-d))
+        b = np.clip(np.exp(log_b), 0.0, 1.0)
+        log_a = np.full(obs.shape, -np.inf, dtype=float)
+        alive = b < 1.0
+        log_a[alive] = np.log(1.0 - b[alive])
+        log_den = np.logaddexp(log_a + log_phi_n, log_b + log_phi_d)
+        gamma_d = np.exp(log_b + log_phi_d - log_den)
+        gamma_d = np.where(b <= 0.0, 0.0, gamma_d)
+    return log_marg, log_py1, p_ge1, gamma_d
+
+
+def _clip_lam(lam: float) -> float:
+    """Keep the mean background hit rate inside the Figure 15 bounds."""
+    return float(min(max(lam, _LAM_LO), _LAM_HI))
+
+
+def _clip_tau(tau: float) -> float:
+    """Keep the fitted log-size spread away from 0 and from a huge value."""
+    return float(min(max(tau, _TAU_LO), _TAU_HI))
+
+
+def _clip_r(r: float) -> float:
+    """Keep the shared depression multiplier inside (0, 1)."""
+    return float(min(max(r, _R_LO), _R_HI))
+
+
+def _init_fit_channel(y: np.ndarray) -> tuple[float, float, float]:
+    """Median log size, MAD spread, and a mild starting hit rate."""
+    med = float(np.median(y))
+    mad = float(np.median(np.abs(y - med)))
+    tau = _clip_tau(max(1.4826 * mad, 0.05))
+    return med, tau, 0.25
+
+
+def _empty_params(n_channels: int) -> dict[str, object]:
+    """NaN parameters when no channel has enough synapses to fit."""
+    return {
+        "mu": np.full(n_channels, np.nan, dtype=float),
+        "tau": np.full(n_channels, np.nan, dtype=float),
+        "lam": np.full(n_channels, np.nan, dtype=float),
+        "r": float("nan"),
+        "loglik": float("nan"),
+    }
+
+
+def _hit_cutoff(usable: list[dict[str, object]], lam: np.ndarray) -> int:
+    """Highest hit count whose Poisson tail is below the truncation tolerance."""
+    rho_max = 0.0
+    for ch in usable:
+        w = np.asarray(ch["w"], dtype=float)
+        if w.size == 0:
+            continue
+        rho_max = max(rho_max, float(lam[int(ch["m"])]) * float(np.max(w)))
+    return int(poisson_hmax(max(rho_max, 0.0), tol=_PRIOR_H_TOL))
+
+
+def _continuous_estep(
+    usable: list[dict[str, object]],
+    mu: np.ndarray,
+    tau: np.ndarray,
+    lam: np.ndarray,
+    r: float,
+    dropout: float,
+    cutoff: int | None = None,
+) -> tuple[float, list[dict[str, float | np.ndarray]]]:
+    """Posterior hit counts and the marginal log-likelihood at these parameters."""
+    slope = float(np.log(r))
+    total = 0.0
+    packs: list[dict[str, float | np.ndarray]] = []
+    for ch in usable:
+        m = int(ch["m"])
+        y = np.asarray(ch["y"], dtype=float)
+        w = np.asarray(ch["w"], dtype=float)
+        ll, mean_h, mean_h2 = _continuous_loglik_channel(
+            y,
+            w,
+            float(mu[m]),
+            float(tau[m]),
+            float(lam[m]),
+            slope,
+            dropout,
+            cutoff=cutoff,
+        )
+        total += ll
+        packs.append(
+            {
+                "m": m,
+                "y": y,
+                "w": w,
+                "s1": mean_h,
+                "s2": mean_h2,
+                "n": float(y.size),
+                "S1": float(mean_h.sum()),
+                "S2": float(mean_h2.sum()),
+                "Sy": float(y.sum()),
+                "Syh": float(np.dot(y, mean_h)),
+                "wsum": float(w.sum()),
+            }
+        )
+    return total, packs
+
+
+def _continuous_mstep(
+    packs: list[dict[str, float | np.ndarray]],
+    mu: np.ndarray,
+    tau: np.ndarray,
+    lam: np.ndarray,
+    r: float,
+    update_location: bool,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """One EM update of the continuous Poisson ladder.
+
+    Biologically: the shared step ``log(r)`` is how much one memory
+    multiplies every compartment. Each channel keeps its own naive-size
+    mean, spread, and mean hit rate.
+    """
+    slope = float(np.log(r))
+    num = 0.0
+    den = 0.0
+    if update_location:
+        for pack in packs:
+            s1 = float(pack["S1"])
+            n = float(pack["n"])
+            num += float(pack["Syh"]) - s1 * float(pack["Sy"]) / n
+            den += float(pack["S2"]) - (s1 * s1) / n
+    else:
+        for pack in packs:
+            y = np.asarray(pack["y"], dtype=float)
+            s1 = np.asarray(pack["s1"], dtype=float)
+            m = int(pack["m"])
+            num += float(np.dot(s1, y - float(mu[m])))
+            den += float(np.asarray(pack["s2"], dtype=float).sum())
+    new_slope = slope
+    if abs(den) >= _SLOPE_DEN_EPS and np.isfinite(num) and np.isfinite(den):
+        new_slope = num / den
+    new_r = _clip_r(float(np.exp(new_slope)))
+    new_slope = float(np.log(new_r))
+    new_mu = mu.copy()
+    new_tau = tau.copy()
+    new_lam = lam.copy()
+    for pack in packs:
+        m = int(pack["m"])
+        y = np.asarray(pack["y"], dtype=float)
+        s1 = np.asarray(pack["s1"], dtype=float)
+        s2 = np.asarray(pack["s2"], dtype=float)
+        n = float(pack["n"])
+        if update_location:
+            new_mu[m] = (float(pack["Sy"]) - float(pack["S1"]) * new_slope) / n
+        mu_m = float(new_mu[m])
+        resid2 = (y - mu_m) ** 2 - 2.0 * new_slope * (y - mu_m) * s1
+        resid2 = resid2 + (new_slope ** 2) * s2
+        if update_location:
+            new_tau[m] = _clip_tau(float(np.sqrt(max(float(np.mean(resid2)), 0.0))))
+        wsum = float(pack["wsum"])
+        if wsum > 0.0:
+            new_lam[m] = _clip_lam(float(s1.sum()) / wsum)
+    return new_mu, new_tau, new_lam, new_r
+
+
+def _fit_continuous(
+    usable: list[dict[str, object]],
+    mu0: np.ndarray,
+    tau0: np.ndarray,
+    lam0: np.ndarray,
+    dropout: float,
+    update_location: bool,
+    r_starts: tuple[float, ...],
+) -> dict[str, object]:
+    """EM over hit counts, keeping the shared ``r`` with the best likelihood."""
+    n_syn = sum(int(ch["n"]) for ch in usable)
+    best: dict[str, object] | None = None
+    best_ll = -np.inf
+    for r0 in r_starts:
+        mu = mu0.copy()
+        tau = tau0.copy()
+        lam = lam0.copy()
+        r = _clip_r(float(r0))
+        ll, packs = _continuous_estep(usable, mu, tau, lam, r, dropout)
+        for _ in range(_PRIOR_MAX_ITER):
+            new_mu, new_tau, new_lam, new_r = _continuous_mstep(
+                packs, mu, tau, lam, r, update_location
+            )
+            # Same hit-count grid for both likelihoods, so a change in the
+            # Poisson cutoff is not mistaken for a worse fit.
+            cutoff = max(_hit_cutoff(usable, lam), _hit_cutoff(usable, new_lam))
+            old_cut = _hit_cutoff(usable, lam)
+            if cutoff != old_cut:
+                ll, _ = _continuous_estep(
+                    usable, mu, tau, lam, r, dropout, cutoff=cutoff
+                )
+            new_ll, new_packs = _continuous_estep(
+                usable, new_mu, new_tau, new_lam, new_r, dropout, cutoff=cutoff
+            )
+            if new_ll + 1e-8 < ll:
+                break
+            mu, tau, lam, r = new_mu, new_tau, new_lam, new_r
+            packs = new_packs
+            if new_ll - ll < _PRIOR_LL_TOL * max(n_syn, 1):
+                ll = new_ll
+                break
+            ll = new_ll
+        if ll > best_ll:
+            best_ll = ll
+            best = {
+                "mu": mu.copy(),
+                "tau": tau.copy(),
+                "lam": lam.copy(),
+                "r": float(r),
+                "loglik": float(ll),
+            }
+    assert best is not None
+    return best
+
+
+def _labels_ll(
+    usable: list[dict[str, object]],
+    mu: np.ndarray,
+    tau: np.ndarray,
+    lam: np.ndarray,
+    log_ratio: float,
+    dropout: float,
+) -> float:
+    """Sum of background log-likelihoods for a labels readout."""
+    total = 0.0
+    for ch in usable:
+        m = int(ch["m"])
+        rho = float(lam[m]) * np.asarray(ch["w"], dtype=float)
+        log_marg, _, _, _ = _labels_component_logs(
+            np.asarray(ch["y"], dtype=float),
+            float(mu[m]),
+            float(tau[m]),
+            log_ratio,
+            dropout,
+            rho,
+        )
+        total += float(np.sum(log_marg))
+    return total
+
+
+def _labels_step(
+    usable: list[dict[str, object]],
+    mu: np.ndarray,
+    tau: np.ndarray,
+    lam: np.ndarray,
+    log_ratio: float,
+    dropout: float,
+    update_location: bool,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """One EM update for a two-size labels readout.
+
+    Biologically: the depressed size sits a known ``log(ratio)`` below the
+    naive size. The channel's mean hit rate is the only free description of
+    how often contacts were reached by background memories.
+    """
+    new_mu = mu.copy()
+    new_tau = tau.copy()
+    new_lam = lam.copy()
+    for ch in usable:
+        m = int(ch["m"])
+        y = np.asarray(ch["y"], dtype=float)
+        w = np.asarray(ch["w"], dtype=float)
+        rho = float(lam[m]) * w
+        _, _, p_ge1, gamma_d = _labels_component_logs(
+            y, float(mu[m]), float(tau[m]), log_ratio, dropout, rho
+        )
+        if update_location:
+            mu_m = float(np.mean(y - gamma_d * log_ratio))
+            resid_n = y - mu_m
+            resid_d = y - mu_m - log_ratio
+            tau2 = float(
+                np.mean((1.0 - gamma_d) * resid_n**2 + gamma_d * resid_d**2)
+            )
+            new_mu[m] = mu_m
+            new_tau[m] = _clip_tau(float(np.sqrt(max(tau2, 0.0))))
+        eh = p_ge1 * _mean_h_at_least_one(rho)
+        wsum = float(w.sum())
+        if wsum > 0.0:
+            new_lam[m] = _clip_lam(float(eh.sum()) / wsum)
+    return new_mu, new_tau, new_lam
+
+
+def _fit_labels(
+    usable: list[dict[str, object]],
+    mu0: np.ndarray,
+    tau0: np.ndarray,
+    lam0: np.ndarray,
+    log_ratio: float,
+    dropout: float,
+    update_location: bool,
+) -> dict[str, object]:
+    """EM for labels. The measurement ratio is fixed, so ``r`` is not fit."""
+    n_syn = sum(int(ch["n"]) for ch in usable)
+    mu = mu0.copy()
+    tau = tau0.copy()
+    lam = lam0.copy()
+    ll = _labels_ll(usable, mu, tau, lam, log_ratio, dropout)
+    for _ in range(_PRIOR_MAX_ITER):
+        new_mu, new_tau, new_lam = _labels_step(
+            usable, mu, tau, lam, log_ratio, dropout, update_location
+        )
+        new_ll = _labels_ll(usable, new_mu, new_tau, new_lam, log_ratio, dropout)
+        if new_ll + 1e-8 < ll:
+            break
+        mu, tau, lam = new_mu, new_tau, new_lam
+        if new_ll - ll < _PRIOR_LL_TOL * max(n_syn, 1):
+            ll = new_ll
+            break
+        ll = new_ll
+    return {
+        "mu": mu,
+        "tau": tau,
+        "lam": lam,
+        "r": float("nan"),
+        "loglik": float(ll),
+    }
+
+
+def _scores_from_llr(
+    llr: np.ndarray, k_active: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Odor score is the max channel LLR; channel identity is the argmax."""
+    k = np.asarray(k_active, dtype=float)
+    if k.ndim == 1:
+        k = k[np.newaxis, :]
+    if k.ndim != 2 or k.shape[1] != llr.shape[1]:
+        raise ValueError(
+            f"k_active width must be {llr.shape[1]}, got shape {k.shape}"
+        )
+    active = (k > 0.0).astype(float)
+    channel_scores = active @ llr.T
+    scores = channel_scores.max(axis=1)
+    pred = np.argmax(channel_scores, axis=1).astype(int)
+    return scores, pred
+
+
+def _score_prior_llr(
+    packed: list[dict[str, object] | None],
+    usable: list[dict[str, object]],
+    kind: str,
+    mu: np.ndarray,
+    tau: np.ndarray,
+    lam: np.ndarray,
+    r: float,
+    ratio: float,
+    dropout: float,
+    llr_floor: float,
+    n_kc: int,
+) -> np.ndarray:
+    """Per-synapse log-likelihood ratio under the fitted prior emission."""
+    n_channels = len(packed)
+    llr = np.zeros((n_channels, n_kc), dtype=float)
+    floor = float(llr_floor)
+    usable_m = {int(ch["m"]) for ch in usable}
+    if kind == _KIND_LABELS:
+        log_ratio = float(np.log(ratio))
+        for ch in usable:
+            m = int(ch["m"])
+            if m not in usable_m:
+                continue
+            y = np.asarray(ch["y"], dtype=float)
+            w = np.asarray(ch["w"], dtype=float)
+            rho = float(lam[m]) * w
+            log_marg, log_py1, _, _ = _labels_component_logs(
+                y, float(mu[m]), float(tau[m]), log_ratio, dropout, rho
+            )
+            ll0 = np.maximum(log_marg, floor)
+            ll1 = np.maximum(log_py1, floor)
+            row = np.zeros(n_kc, dtype=float)
+            row[np.asarray(ch["idx"], dtype=int)] = ll1 - ll0
+            llr[m] = row
+        return llr
+    slope = float(np.log(r))
+    for ch in usable:
+        m = int(ch["m"])
+        y = np.asarray(ch["y"], dtype=float)
+        w = np.asarray(ch["w"], dtype=float)
+        rho = float(lam[m]) * w
+        rho_max = float(np.max(rho)) if rho.size else 0.0
+        cutoff = poisson_hmax(max(rho_max, 0.0), tol=_PRIOR_H_TOL)
+        counts = np.arange(cutoff + 1, dtype=float)
+        log_pois = _log_poisson_grid(counts, rho)
+        log0 = _log_emit_continuous(
+            y, counts, float(mu[m]), float(tau[m]), slope, dropout
+        )
+        log1 = _log_emit_continuous(
+            y, counts + 1.0, float(mu[m]), float(tau[m]), slope, dropout
+        )
+        ll0 = np.maximum(logsumexp(log0 + log_pois, axis=1), floor)
+        ll1 = np.maximum(logsumexp(log1 + log_pois, axis=1), floor)
+        row = np.zeros(n_kc, dtype=float)
+        row[np.asarray(ch["idx"], dtype=int)] = ll1 - ll0
+        llr[m] = row
+    return llr
+
+
+def _point_mass_decode(
+    W_obs: np.ndarray,
+    packed: list[dict[str, object] | None],
+    usable: list[dict[str, object]],
+    k_active: np.ndarray,
+    kind: str,
+    mu: np.ndarray,
+    r: float,
+    ratio: float,
+    rates: str,
+    p: np.ndarray | None,
+    llr_floor: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Figure 15 decoder when every synapse in a channel shares one known size.
+
+    Biologically: if the naive count does not vary inside a compartment and
+    the microscope adds no noise, log size identifies the hit count (or the
+    weakened label) exactly, which is the Figure 15 emission with that
+    constant baseline.
+    """
+    W0_hat = np.zeros(np.asarray(W_obs).shape, dtype=float)
+    for ch in usable:
+        m = int(ch["m"])
+        W0_hat[m, np.asarray(ch["idx"], dtype=int)] = np.exp(float(mu[m]))
+    p_pass = p if rates == _RATES_KC else None
+    if kind == _KIND_CONTINUOUS:
+        eta = 1.0 - float(r)
+        scores, pred, _ = candidate_odor_decode_channels_likelihood(
+            W_obs,
+            W0_hat,
+            k_active,
+            kind=_KIND_CONTINUOUS,
+            eta=eta,
+            llr_floor=llr_floor,
+            p=p_pass,
+        )
+    else:
+        scores, pred, _ = candidate_odor_decode_channels_likelihood(
+            W_obs,
+            W0_hat,
+            k_active,
+            kind=_KIND_LABELS,
+            sigma=0.0,
+            dropout=0.0,
+            ratio=ratio,
+            llr_floor=llr_floor,
+            p=p_pass,
+        )
+    return scores, pred
+
+
+def candidate_odor_decode_channels_likelihood_prior(
+    W_obs: np.ndarray,
+    connected: np.ndarray,
+    k_active: np.ndarray,
+    kind: str,
+    mode: str = _MODE_FIT,
+    rates: str = _RATES_CHANNEL,
+    p: np.ndarray | None = None,
+    mu_ref: np.ndarray | None = None,
+    s_ref: np.ndarray | None = None,
+    sigma: float = 0.0,
+    dropout: float = 0.0,
+    ratio: float = 0.2,
+    fixed_mu: np.ndarray | float | None = None,
+    fixed_tau: np.ndarray | float | None = None,
+    fixed_lam: np.ndarray | float | None = None,
+    fixed_r: float | None = None,
+    llr_floor: float = LLR_FLOOR,
+) -> tuple[np.ndarray, np.ndarray, dict[str, object]]:
+    """Score odors after integrating out an unknown per-channel baseline.
+
+    Biologically: the decoder knows which KC→MBON contacts exist, but not
+    each contact's naive synapse count. Counts in one compartment are
+    treated as log-normal. A memory multiplies a contact by ``r`` (continuous
+    readout) or moves it to ``ratio`` times naive size (labels). Dropout
+    removes that shift and leaves the measurement noise. Background hits
+    are Poisson, either one rate per compartment or a rate proportional to
+    how often that Kenyon cell fires.
+
+    ``mode='fit'`` estimates the log-count mean, the total log spread
+    (baseline spread and measurement noise are not separable), the mean hit
+    rate, and, for continuous readouts, one ``r`` shared by every channel.
+    ``mode='ref'`` takes the mean and spread from a reference animal and the
+    measurement scale ``sigma``, and estimates only the hit rate and ``r``.
+    Passing ``fixed_mu``, ``fixed_tau``, and ``fixed_lam`` skips the fit and
+    scores those parameters. A spread of exactly 0 with no dropout is the
+    Figure 15 decoder on a constant baseline ``exp(mu)``.
+
+    Channels with fewer than two anatomical synapses, and channels whose
+    firing probabilities are all zero, score 0 and do not affect ``r``.
+
+    Parameters
+    ----------
+    W_obs : observed weights, shape (n_channels, n_kc).
+    connected : True where the contact exists anatomically, same shape.
+        Values of the naive counts are not read.
+    k_active : binary KC codes, shape (n_kc,) or (n_odors, n_kc).
+    kind : ``'continuous'`` or ``'labels'``.
+    mode : ``'fit'`` or ``'ref'``.
+    rates : ``'channel'`` (one Poisson rate) or ``'per_kc'``.
+    p : firing probability per KC, required for ``rates='per_kc'``.
+    mu_ref, s_ref : reference log-count mean and standard deviation per
+        channel, required for ``mode='ref'`` unless parameters are fixed.
+    sigma : measurement noise scale. Used only for ``mode='ref'``, where
+        the total spread is ``sqrt(s_ref^2 + sigma^2)``. Ignored by ``'fit'``.
+    dropout : probability a contact is observed with shift 0.
+    ratio : depressed size relative to naive size. Used for labels. Not fit.
+    fixed_mu, fixed_tau, fixed_lam, fixed_r : optional parameters that skip
+        EM. ``fixed_r`` is the continuous multiplier. Labels use ``ratio``.
+    llr_floor : clamp for a log probability, default ``log(1e-12)``.
+
+    Returns
+    -------
+    scores : max channel log-likelihood ratio, shape (n_odors,).
+    pred_channel : argmax channel, shape (n_odors,).
+    info : dict with per-channel ``mu``, ``tau``, ``lam``, shared ``r``
+        (nan for labels), and ``loglik``.
+    """
+    if kind not in (_KIND_CONTINUOUS, _KIND_LABELS):
+        raise ValueError(f"kind must be 'continuous' or 'labels', got {kind!r}")
+    if mode not in (_MODE_FIT, _MODE_REF):
+        raise ValueError(f"mode must be 'fit' or 'ref', got {mode!r}")
+    if sigma < 0.0:
+        raise ValueError(f"sigma must be >= 0, got {sigma}")
+    if not (0.0 <= float(dropout) <= 1.0):
+        raise ValueError(f"dropout must be in [0, 1], got {dropout}")
+    if kind == _KIND_LABELS and ratio <= 0.0:
+        raise ValueError(f"ratio must be > 0, got {ratio}")
+    W = np.asarray(W_obs, dtype=float)
+    if W.ndim != 2:
+        raise ValueError(f"W_obs must be 2-D, got shape {W.shape}")
+    n_channels, n_kc = W.shape
+    k = np.asarray(k_active, dtype=float)
+    if k.ndim == 1:
+        k = k[np.newaxis, :]
+    if k.ndim != 2 or k.shape[1] != n_kc:
+        raise ValueError(
+            f"k_active must have width {n_kc}, got shape {np.asarray(k_active).shape}"
+        )
+    packed = _pack_prior_channels(W, connected, p, rates)
+    usable = _usable_channels(packed)
+    fixed = (
+        fixed_mu is not None
+        or fixed_tau is not None
+        or fixed_lam is not None
+        or fixed_r is not None
+    )
+    if fixed and (fixed_mu is None or fixed_tau is None):
+        raise ValueError("fixed parameters require fixed_mu and fixed_tau")
+    if not usable:
+        n_odors = k.shape[0]
+        info = _empty_params(n_channels)
+        return (
+            np.zeros(n_odors, dtype=float),
+            np.zeros(n_odors, dtype=int),
+            info,
+        )
+
+    if fixed:
+        mu = _as_channel_values(fixed_mu, n_channels, "fixed_mu")
+        tau = _as_channel_values(fixed_tau, n_channels, "fixed_tau")
+        lam_in = fixed_lam if fixed_lam is not None else _LAM_LO
+        lam = _as_channel_values(lam_in, n_channels, "fixed_lam")
+        assert mu is not None and tau is not None and lam is not None
+        if kind == _KIND_CONTINUOUS:
+            if fixed_r is None:
+                raise ValueError("continuous fixed parameters require fixed_r")
+            r = float(fixed_r)
+            if not (0.0 < r < 1.0):
+                raise ValueError(f"fixed_r must be in (0, 1), got {r}")
+        else:
+            r = float("nan")
+        loglik = float("nan")
+    else:
+        mu = np.full(n_channels, np.nan, dtype=float)
+        tau = np.full(n_channels, np.nan, dtype=float)
+        lam = np.full(n_channels, np.nan, dtype=float)
+        if mode == _MODE_REF:
+            mu_in = _as_channel_values(mu_ref, n_channels, "mu_ref")
+            s_in = _as_channel_values(s_ref, n_channels, "s_ref")
+            if mu_in is None or s_in is None:
+                raise ValueError("mode='ref' requires mu_ref and s_ref")
+            if np.any(s_in[np.isfinite(s_in)] < 0.0):
+                raise ValueError("s_ref must be >= 0")
+            for ch in usable:
+                m = int(ch["m"])
+                mu[m] = float(mu_in[m])
+                tau[m] = float(np.sqrt(float(s_in[m]) ** 2 + float(sigma) ** 2))
+                lam[m] = 0.25
+        else:
+            for ch in usable:
+                m = int(ch["m"])
+                mu[m], tau[m], lam[m] = _init_fit_channel(
+                    np.asarray(ch["y"], dtype=float)
+                )
+        r = float("nan")
+        loglik = float("nan")
+
+    usable_tau = np.array([float(tau[int(ch["m"])]) for ch in usable], dtype=float)
+    if np.any(usable_tau < 0.0):
+        raise ValueError("tau must be >= 0")
+    if np.any(usable_tau == 0.0):
+        if not np.all(usable_tau == 0.0):
+            raise ValueError("tau = 0 must hold on every channel that is scored")
+        if float(dropout) != 0.0:
+            raise ValueError("tau = 0 with dropout is not the Figure 15 point mass")
+        if kind == _KIND_CONTINUOUS and not (0.0 < float(r) < 1.0):
+            raise ValueError("continuous point mass requires r in (0, 1)")
+        scores, pred = _point_mass_decode(
+            W, packed, usable, k, kind, mu, float(r) if kind == _KIND_CONTINUOUS else 0.2,
+            ratio, rates, p, llr_floor,
+        )
+        info = {
+            "mu": mu,
+            "tau": tau,
+            "lam": lam,
+            "r": float(r) if kind == _KIND_CONTINUOUS else float("nan"),
+            "loglik": float("nan"),
+        }
+        return scores, pred, info
+
+    if not fixed:
+        if kind == _KIND_CONTINUOUS:
+            fitted = _fit_continuous(
+                usable,
+                mu,
+                tau,
+                lam,
+                float(dropout),
+                update_location=(mode == _MODE_FIT),
+                r_starts=_R_STARTS,
+            )
+        else:
+            fitted = _fit_labels(
+                usable,
+                mu,
+                tau,
+                lam,
+                float(np.log(ratio)),
+                float(dropout),
+                update_location=(mode == _MODE_FIT),
+            )
+        mu = np.asarray(fitted["mu"], dtype=float)
+        tau = np.asarray(fitted["tau"], dtype=float)
+        lam = np.asarray(fitted["lam"], dtype=float)
+        r = float(fitted["r"])
+        loglik = float(fitted["loglik"])
+
+    llr = _score_prior_llr(
+        packed,
+        usable,
+        kind,
+        mu,
+        tau,
+        lam,
+        float(r) if kind == _KIND_CONTINUOUS else 0.2,
+        ratio,
+        float(dropout),
+        llr_floor,
+        n_kc,
+    )
+    scores, pred = _scores_from_llr(llr, k)
+    info = {
+        "mu": mu,
+        "tau": tau,
+        "lam": lam,
+        "r": float(r) if kind == _KIND_CONTINUOUS else float("nan"),
+        "loglik": loglik,
+    }
+    return scores, pred, info
 
