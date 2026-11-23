@@ -227,3 +227,6 @@ results/fig13_scores.csv
 results/fig14_auc.csv
 results/fig15_scores.csv
 results/_fig17_seed4000_old/
+
+# Pinned DoOR.data downloads; the derived 32-odor panel is committed.
+data/door_raw/

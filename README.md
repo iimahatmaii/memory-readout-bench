@@ -204,6 +204,8 @@ Reconstructing stored patterns from synaptic connectivity has been studied theor
 
 Wiring comes from the hemibrain connectome v1.2.1 (FlyEM, Janelia Research Campus, with Google Research), accessed through neuPrint. The hemibrain data are licensed under CC-BY 4.0; data/hemibrain_kc_mbon.npz and the other wiring files in data/ are derived from it. If you use them, cite: Scheffer, L. K., Xu, C. S., Januszewski, M., et al. (2020). A connectome and analysis of the adult Drosophila central brain. eLife 9:e57443. https://doi.org/10.7554/eLife.57443
 
+Olfactory receptor responses come from DoOR.data (https://github.com/ropensci/DoOR.data, commit db323a496577c4b4a72b5c2fcd1859e07521ffb5), licensed under CC BY-SA 4.0. data/door_panel_32.csv is derived from it (SFR-subtracted, clipped at 0, receptors averaged within a glomerulus). If you use it, cite: Münch, D. & Galizia, C. G. (2016). DoOR 2.0 — Comprehensive Mapping of Drosophila melanogaster Odorant Responses. Scientific Reports 6:21841. https://doi.org/10.1038/srep21841
+
 Fetching the data yourself requires a neuPrint account; scripts read the token from the NEUPRINT_TOKEN environment variable and never store it.
 
 ## How to run
