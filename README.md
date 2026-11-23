@@ -7,7 +7,7 @@
 - A decoder that models how memories are written, and how often each Kenyon cell fires, recovers learned odors almost perfectly from exact synapse sizes when the pre-learning weights are known: AUC 0.9998 at 80 stored memories and 0.979 at 640 (chance is 0.5). This needs each candidate odor's Kenyon-cell code: with 10% of those cells wrong it drops to 0.81 at 160 memories, but a version that tolerates a few wrong cells keeps 0.99 (Figure 18).
 - Without the animal's pre-learning weights, modelling their spread still gives AUC 0.931 at 80 memories under typical EM noise, against 0.993 when the same decoder is given the true pre-learning weights. This assumes each weakened synapse looks clearly smaller in EM.
 - What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with typical noise and no pre-learning weights falls to 0.60 at 160 memories (at `η = 0.6`, the weak end of the measured range). That fraction has not been measured.
-- In the challenge's own format, naming the trained odor out of 32, the realistic decoder (typical EM noise, no pre-learning weights) is right 81% of the time for a fly with no other memories (about 3.4 of 5 bits) and 26% with 640 other memories, assuming the weakening is fully visible (Figure 19a). If only part of it is visible, what matters is how much each memory visibly shrinks a synapse: this decoder names the odor at least half the time when synapses visibly shrink by about two thirds, and rarely when they shrink by half or less (Figure 20).
+- In the challenge's own format, naming the trained odor out of 32, the realistic decoder (typical EM noise, no pre-learning weights) is right 81% of the time for a fly with no other memories (about 3.4 of 5 bits) and 26% with 640 other memories, assuming the weakening is fully visible (Figure 19a). If only part of it is visible, what matters is how much each memory visibly shrinks a synapse: this decoder names the odor at least half the time when synapses visibly shrink by about two thirds, and rarely when they shrink by half or less (Figure 20). Telling the decoder the true size of that visible step helps a lightly trained fly a lot when the pre-learning weights are known (one memory, two-thirds shrink: 0.87 to 0.96) and little without them (0.60 to 0.63); telling it a step that is too large is worse than letting it fit the step (0.87 to 0.60) (Figure 21).
 
 **Status:** work in progress; simulation only; not peer reviewed. The best decoder shares the model's assumptions, so its scores are upper bounds (see [What this does not show](#what-this-does-not-show)).
 
@@ -120,7 +120,24 @@ Figure 20 repeats the 1-of-32 test of Figure 19a with typical EM noise when only
 | 0.6 | 0.5 | 37% | 0.080 | 0.068 | 0.371 |
 | 0.6 | 0.25 | 20% | 0.040 | 0.034 | 0.138 |
 
-Strength and visibility combine into one number, the visible shrink per memory, `1 − (1 − η)^v`. Without pre-learning weights the decoder names the odor at least half the time once that shrink reaches about two thirds; then two correctly decoded flies out of two would be significant against chance (p < 0.001). At a shrink of half or less it is rarely right, and knowing the pre-learning weights matters most there. With one or twenty memories the model-based decoders cannot fit the size of the visible step from the fly's own weights (at `η = 0.9`, `v = 1` the true step is 0.1; the fits are about 0.3 to 0.9), so for a lightly trained fly the step may need to be measured separately and given to the decoder. That is a lead, not yet tested. The fly experiment's planners would therefore need two numbers: the learning strength in the compartment they read, and how much of it is structural.
+Strength and visibility combine into one number, the visible shrink per memory, `1 − (1 − η)^v`. Without pre-learning weights the decoder names the odor at least half the time once that shrink reaches about two thirds; then two correctly decoded flies out of two would be significant against chance (p < 0.001). At a shrink of half or less it is rarely right, and knowing the pre-learning weights matters most there. With one or twenty memories the model-based decoders cannot fit the size of the visible step from the fly's own weights (at `η = 0.9`, `v = 1` the true step is 0.1; the fits are about 0.3 to 0.9), so for a lightly trained fly the step may need to be measured separately and given to the decoder; Figure 21 tests this. The fly experiment's planners would therefore need two numbers: the learning strength in the compartment they read, and how much of it is structural.
+
+### 7. Telling the decoder the visible step (Figure 21)
+
+![Figure 21: naming the trained odor out of 32 when the decoder is told the visible step](figures/fig21_told_step.png)
+
+Figure 21 uses the same flies, the same 31-odor panel and the same noisy weights as Figure 20, and scores each fly three ways: the decoder fits the visible step `r` from the fly's own synapses (Figure 20's decoders, reproduced exactly), it is told the true visible step `(1 − η)^v`, or it is told the physiological step `1 − η`, as an experimenter would who assumes every pairing is fully visible in EM. It still fits everything else. Probability of naming the right odor for a fly with one memory:
+
+| `η` | `v` | Visible shrink per memory | Known `W0`: fitted / told true / told `1 − η` | No `W0`: fitted / told true / told `1 − η` |
+| --- | --- | --- | --- | --- |
+| 0.9 | 1 | 90% | 0.95 / 1.00 / 1.00 | 0.86 / 0.95 / 0.95 |
+| 0.9 | 0.75 | 82% | 0.93 / 0.99 / 0.99 | 0.77 / 0.84 / 0.83 |
+| 0.9 | 0.5 | 68% | 0.87 / 0.96 / 0.60 | 0.60 / 0.63 / 0.27 |
+| 0.6 | 1 | 60% | 0.82 / 0.93 / 0.93 | 0.41 / 0.47 / 0.47 |
+| 0.6 | 0.75 | 50% | 0.73 / 0.87 / 0.81 | 0.19 / 0.32 / 0.24 |
+| 0.6 | 0.5 | 37% | 0.49 / 0.67 / 0.24 | 0.08 / 0.13 / 0.08 |
+
+(At `v = 1` the true step and `1 − η` are the same number.) With known pre-learning weights, the true step helps at every visibility, most where the shrink is small, and a lightly trained fly is named almost always (0.96 to 1.00, close to the full 5 bits) once the shrink reaches about two thirds. Without pre-learning weights the gain is small (0.03 to 0.13), so there the limit is not knowing each synapse's starting size, not the step. Telling the decoder a step that is too large is worse than letting it fit: assuming the full physiological step when only half of it is visible drops a one-memory fly from 0.87 to 0.60 with known `W0` and from 0.60 to 0.27 without it at `η = 0.9`; overstating the step's logarithm by a third (`v = 0.75`) costs little. Understating the step was not tested. With 160 memories the fits are already close to the truth, and telling the true step adds 0.02 to 0.12 with known `W0` and 0.02 to 0.07 without. For the fly experiment, the size of the visible step is worth measuring in trained and untrained flies, but an assumed value that is too large does harm.
 
 ### Supporting results (Figures 10 to 14)
 
@@ -226,6 +243,8 @@ python scripts/fig19_identification.py          # about 10 minutes; checks itsel
 python scripts/fig19_summary.py
 python scripts/fig20_visibility_identification.py  # about 1 hour 40 minutes; checks itself against Figure 17
 python scripts/fig20_summary.py
+python scripts/fig21_told_step.py              # about 1 hour 45 minutes; checks itself against Figure 20
+python scripts/fig21_summary.py
 ```
 
 Figures 1 to 9 (early model; see [docs/early_results.md](docs/early_results.md)):
@@ -270,7 +289,7 @@ Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs 
 - [x] Robustness to wrong KC codes and to similar distractors (Figure 18)
 - [x] The challenge's fly experiment: 1 of 32 odors, reported in bits (Figure 19a, random odors)
 - [x] 1 of 32 with partial EM visibility (Figure 20)
-- [ ] Give the decoder the expected visible step (a single lightly trained fly cannot fit it)
+- [x] Give the decoder the expected visible step (Figure 21)
 - [ ] Real odors from measured glomerular responses
 - [ ] Figure 17 at the strong end of the measured η (about 0.9)
 - [ ] Route memories to real compartments (DAN-to-compartment map)
