@@ -181,7 +181,7 @@ pytest
 
 `pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The wiring files are already in `data/`, so the two fetch scripts are only needed to download them again.
 
-Figures 10 to 19a (current model). Run them in this order, because later summaries and identity checks read earlier results. Times are from one Windows laptop.
+Figures 10 to 19a (current model). Run them in this order, because later summaries and identity checks read earlier results. Times are from one Windows desktop PC.
 
 ```bash
 python scripts/fetch_hemibrain_kc_mbon.py       # optional; needs NEUPRINT_TOKEN
