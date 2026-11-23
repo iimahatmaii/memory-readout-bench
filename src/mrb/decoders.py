@@ -1350,6 +1350,15 @@ def _clip_r(r: float) -> float:
     return float(min(max(r, _R_LO), _R_HI))
 
 
+def _validate_known_r(known_r: float | None) -> None:
+    """Reject a told per-hit factor outside the EM box, or accept None."""
+    if known_r is None:
+        return
+    r = float(known_r)
+    if not (_R_LO <= r <= _R_HI):
+        raise ValueError(f"known_r must be in [{_R_LO}, {_R_HI}], got {r}")
+
+
 def _init_fit_channel(y: np.ndarray) -> tuple[float, float, float]:
     """Median log size, MAD spread, and a mild starting hit rate."""
     med = float(np.median(y))
@@ -1433,12 +1442,14 @@ def _continuous_mstep(
     lam: np.ndarray,
     r: float,
     update_location: bool,
+    hold_r: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """One EM update of the continuous Poisson ladder.
 
     Biologically: the shared step ``log(r)`` is how much one memory
     multiplies every compartment. Each channel keeps its own naive-size
-    mean, spread, and mean hit rate.
+    mean, spread, and mean hit rate. ``hold_r`` keeps that step fixed
+    (a told visible shrink) and still updates the other parameters.
     """
     slope = float(np.log(r))
     num = 0.0
@@ -1457,10 +1468,13 @@ def _continuous_mstep(
             num += float(np.dot(s1, y - float(mu[m])))
             den += float(np.asarray(pack["s2"], dtype=float).sum())
     new_slope = slope
-    if abs(den) >= _SLOPE_DEN_EPS and np.isfinite(num) and np.isfinite(den):
-        new_slope = num / den
-    new_r = _clip_r(float(np.exp(new_slope)))
-    new_slope = float(np.log(new_r))
+    if not hold_r:
+        if abs(den) >= _SLOPE_DEN_EPS and np.isfinite(num) and np.isfinite(den):
+            new_slope = num / den
+        new_r = _clip_r(float(np.exp(new_slope)))
+        new_slope = float(np.log(new_r))
+    else:
+        new_r = float(r)
     new_mu = mu.copy()
     new_tau = tau.copy()
     new_lam = lam.copy()
@@ -1491,12 +1505,20 @@ def _fit_continuous(
     dropout: float,
     update_location: bool,
     r_starts: tuple[float, ...],
+    known_r: float | None = None,
 ) -> dict[str, object]:
-    """EM over hit counts, keeping the shared ``r`` with the best likelihood."""
+    """EM over hit counts, keeping the shared ``r`` with the best likelihood.
+
+    Biologically: one per-hit factor is shared by every compartment. If
+    ``known_r`` is set, that factor is held at the told visible step and
+    only the other parameters are fitted, from a single start.
+    """
     n_syn = sum(int(ch["n"]) for ch in usable)
     best: dict[str, object] | None = None
     best_ll = -np.inf
-    for r0 in r_starts:
+    starts = r_starts if known_r is None else (float(known_r),)
+    hold_r = known_r is not None
+    for r0 in starts:
         mu = mu0.copy()
         tau = tau0.copy()
         lam = lam0.copy()
@@ -1504,7 +1526,7 @@ def _fit_continuous(
         ll, packs = _continuous_estep(usable, mu, tau, lam, r, dropout)
         for _ in range(_PRIOR_MAX_ITER):
             new_mu, new_tau, new_lam, new_r = _continuous_mstep(
-                packs, mu, tau, lam, r, update_location
+                packs, mu, tau, lam, r, update_location, hold_r=hold_r
             )
             # Same hit-count grid for both likelihoods, so a change in the
             # Poisson cutoff is not mistaken for a worse fit.
@@ -1829,6 +1851,7 @@ def candidate_odor_decode_channels_likelihood_prior(
     llr_floor: float = LLR_FLOOR,
     r_starts: tuple[float, ...] | None = None,
     hit_visibility: float | None = None,
+    known_r: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, dict[str, object]]:
     """Score odors after integrating out an unknown per-channel baseline.
 
@@ -1877,6 +1900,9 @@ def candidate_odor_decode_channels_likelihood_prior(
     hit_visibility : if set, the candidate's own hit is visible with this
         probability. ``None`` and 1 use one extra visible hit. Continuous
         readouts only.
+    known_r : if set, EM holds this shared continuous multiplier and still
+        fits ``mu``, ``tau``, and ``lam``. ``None`` fits ``r`` as before.
+        Continuous readouts only. Cannot be combined with fixed parameters.
 
     Returns
     -------
@@ -1900,6 +1926,17 @@ def candidate_odor_decode_channels_likelihood_prior(
             raise ValueError("hit_visibility is only defined for continuous readouts")
         if not (0.0 <= float(hit_visibility) <= 1.0):
             raise ValueError(f"hit_visibility must be in [0, 1], got {hit_visibility}")
+    if known_r is not None:
+        if kind != _KIND_CONTINUOUS:
+            raise ValueError("known_r is only defined for continuous readouts")
+        _validate_known_r(known_r)
+        if (
+            fixed_mu is not None
+            or fixed_tau is not None
+            or fixed_lam is not None
+            or fixed_r is not None
+        ):
+            raise ValueError("known_r cannot be combined with fixed parameters")
     if r_starts is None:
         r_starts = _R_STARTS
     if len(tuple(r_starts)) < 1:
@@ -2007,6 +2044,7 @@ def candidate_odor_decode_channels_likelihood_prior(
                 float(dropout),
                 update_location=(mode == _MODE_FIT),
                 r_starts=tuple(r_starts),
+                known_r=known_r,
             )
         else:
             fitted = _fit_labels(
@@ -2268,6 +2306,7 @@ def candidate_odor_decode_channels_known_w0(
     hit_visibility: float | None = None,
     fitted: dict[str, object] | None = None,
     llr_floor: float = LLR_FLOOR,
+    known_r: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, dict[str, object]]:
     """Score odors with known naive counts, fitting the visible per-hit factor.
 
@@ -2291,6 +2330,10 @@ def candidate_odor_decode_channels_known_w0(
     hit_visibility : optional visibility of the candidate's own hit.
     fitted : previous return value's info dict. Skips the fit and re-scores.
     llr_floor : clamp for a log probability.
+    known_r : if set, EM holds this visible per-hit factor and still fits
+        ``lam`` on noisy sizes. Exact sizes skip the search and score at
+        this ``r`` (``lam`` stays unused / NaN). ``None`` fits ``r``.
+        Cannot be combined with ``fitted``.
 
     Returns
     -------
@@ -2306,6 +2349,9 @@ def candidate_odor_decode_channels_known_w0(
         raise ValueError("exact sizes with dropout are not a point-mass ladder")
     if hit_visibility is not None and not (0.0 <= float(hit_visibility) <= 1.0):
         raise ValueError(f"hit_visibility must be in [0, 1], got {hit_visibility}")
+    if known_r is not None and fitted is not None:
+        raise ValueError("known_r cannot be combined with fitted")
+    _validate_known_r(known_r)
     W_arr = np.asarray(W_obs, dtype=float)
     W0_arr = np.asarray(W0, dtype=float)
     if W_arr.shape != W0_arr.shape or W_arr.ndim != 2:
@@ -2331,9 +2377,13 @@ def candidate_odor_decode_channels_known_w0(
             info["exact"] = exact
             return np.zeros(n_odors, dtype=float), np.zeros(n_odors, dtype=int), info
         if exact:
-            found = _fit_r_point_mass(packed, usable, starts)
-            r = float(found["r"])
-            loglik = float(found["loglik"])
+            if known_r is None:
+                found = _fit_r_point_mass(packed, usable, starts)
+                r = float(found["r"])
+                loglik = float(found["loglik"])
+            else:
+                r = float(known_r)
+                loglik = float("nan")
             mu = np.zeros(n_channels, dtype=float)
             tau = np.zeros(n_channels, dtype=float)
             lam = np.full(n_channels, np.nan, dtype=float)
@@ -2349,6 +2399,7 @@ def candidate_odor_decode_channels_known_w0(
                 float(dropout),
                 update_location=False,
                 r_starts=starts,
+                known_r=known_r,
             )
             mu = np.asarray(found["mu"], dtype=float)
             tau = np.asarray(found["tau"], dtype=float)
