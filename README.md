@@ -7,6 +7,7 @@
 - A decoder that models how memories are written, and how often each Kenyon cell fires, recovers learned odors almost perfectly from exact synapse sizes when the pre-learning weights are known: AUC 0.9998 at 80 stored memories and 0.979 at 640 (chance is 0.5). This needs each candidate odor's Kenyon-cell code: with 10% of those cells wrong it drops to 0.81 at 160 memories, but a version that tolerates a few wrong cells keeps 0.99 (Figure 18).
 - Without the animal's pre-learning weights, modelling their spread still gives AUC 0.931 at 80 memories under typical EM noise, against 0.993 when the same decoder is given the true pre-learning weights. This assumes each weakened synapse looks clearly smaller in EM.
 - What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with typical noise and no pre-learning weights falls to 0.60 at 160 memories (at `η = 0.6`, the weak end of the measured range). That fraction has not been measured.
+- In the challenge's own format, naming the trained odor out of 32, the realistic decoder (typical EM noise, no pre-learning weights) is right 81% of the time for a fly with no other memories (about 3.4 of 5 bits) and 26% with 640 other memories, assuming the weakening is fully visible (Figure 19a).
 
 **Status:** work in progress; simulation only; not peer reviewed. The best decoder shares the model's assumptions, so its scores are upper bounds (see [What this does not show](#what-this-does-not-show)).
 
@@ -89,6 +90,21 @@ A real decoder must predict each candidate odor's KC code from the wiring, and r
 
 On exact sizes the standard model-based decoder is fragile: it treats one untouched synapse as near-proof that an odor was not learned, so a few wrong cells sink a learned odor, and at 10% wrong cells it falls below the binomial decoder. Capping how much one synapse can count against an odor (a log-likelihood floor of log 0.05 instead of log 10⁻¹²) removes most of that loss and costs little when the code is right (0.998 against 1.000 at 160 memories, 0.941 against 0.980 at 640). With typical EM noise the decoder already expects odd-looking synapses: the cap changes nothing with known `W0` (and lowers the decoder without `W0` by 0.01 to 0.02), and 10% wrong cells cost about 0.03. Similar distractors cost little: with typical noise and known `W0`, 0.982, 0.981 and 0.953 at about 10%, 30% and 50% overlap. These distractors are blends of a random odor and a learned one, a stand-in for real odor pairs.
 
+### 5. Naming the trained odor out of 32, as in the challenge's Experiment 01 (Figure 19a)
+
+![Figure 19a: naming the trained odor out of 32](figures/fig19_identification.png)
+
+Each learned odor is treated in turn as the one the fly was trained on and ranked against the same 31 untrained odors. The fly's other memories are unknown background, and the decoder is not told which channel holds the memory. Chance is 1/32; always right is worth 5 bits. Probability of naming the right odor (bits in brackets), `η = 0.8`:
+
+| Readout and decoder | 1 memory | 20 | 160 | 640 |
+| --- | --- | --- | --- | --- |
+| Exact sizes, known `W0`, model-based | 1.000 (5.0) | 1.000 (5.0) | 0.981 (4.8) | 0.817 (3.4) |
+| Typical EM noise, known `W0`, model-based | 0.985 (4.8) | 0.990 (4.9) | 0.876 (3.8) | 0.419 (1.1) |
+| Typical EM noise, unknown `W0`, model-based | 0.810 (3.4) | 0.828 (3.5) | 0.630 (2.2) | 0.260 (0.5) |
+| Same, with 10% wrong KCs | 0.770 (3.1) | 0.770 (3.1) | 0.521 (1.6) | 0.171 (0.2) |
+
+Naming one odor out of 32 is much harder than AUC suggests, because the trained odor must beat all 31 others: the realistic decoder (last two rows) has AUC 0.900 at 160 memories but names the right odor 63% of the time. For a fly with few other memories it is right about 80% of the time. Two flies decoded correctly out of two would already be significant against chance (p < 0.001). These numbers assume that the weakening is fully visible in EM (`v = 1`) and use random odors; Figure 17 shows how fast readability falls when less of the weakening is visible. With 20 or more memories, trials within one fly share the fly and the odor panel, so the error bars in the figure are too narrow; the 1-memory column uses 200 separate flies.
+
 ### Supporting results (Figures 10 to 14)
 
 These figures trace how the decoders above were reached on the real output wiring.
@@ -129,7 +145,7 @@ The Memory Decoding Challenge's own first proposed experiment ([Experiment 01](h
 | --- | --- | --- |
 | Trace readable in one fly, without its pre-learning weights | Figure 16 (pre-learning weights modelled within the animal), Figure 17 (EM visibility) | Done |
 | Accurate KC-ensemble predictions | Figure 18 (wrong KCs in the predicted codes) | Done |
-| One odor out of about 32 (about 5 bits) | AUC over `K` learned odors against `K` distractors | Not yet: needs a 1-of-32 test reported in bits |
+| One odor out of about 32 (about 5 bits) | Figure 19a: each learned odor ranked against 31 untrained odors | Done, with random odors and full visibility |
 | Real odors with known glomerular responses | Random odors, and blends for similar odors | Not yet |
 | Memory in shock-related compartments | One random channel of 36 per memory | Not yet |
 | Memory present at 24 hours | Depression sizes from recordings over minutes to about an hour | Not yet |
@@ -144,9 +160,9 @@ Reconstructing stored patterns from synaptic connectivity has been studied theor
 
 ## How this was built
 
-- Python (NumPy, SciPy) with 149 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
+- Python (NumPy, SciPy) with 155 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
 - [docs/decision_log.md](docs/decision_log.md) records every modelling choice, run and result with its date; corrections are added as new rows rather than by editing old ones.
-- From Figure 12 on, a prediction with six checkable parts was written into the decision log before each run and scored afterwards: 3, 5, 4, 1, 2, 6 and 6 of 6 parts right for Figures 12 to 18. The Figure 16 prediction was logged after its sweep had started, the Figure 17 prediction after seeing one seed's fitted step sizes, and two parts of the Figure 18 prediction after an independent review had reported numbers for the same cells.
+- From Figure 12 on, a prediction with six checkable parts was written into the decision log before each run and scored afterwards: 3, 5, 4, 1, 2, 6, 6 and 4 of 6 parts right for Figures 12 to 19a. The Figure 16 prediction was logged after its sweep had started, the Figure 17 prediction after seeing one seed's fitted step sizes, and two parts of the Figure 18 prediction after an independent review had reported numbers for the same cells.
 - Before release, an independent AI review of the code and claims found one bug (a shared random stream in Figure 13) and three overstated claims; all were fixed and logged.
 - The project was built with AI assistance. Claude (Anthropic) helped design the experiments, wrote the logged predictions, and helped interpret the results and draft this README. Coding agents in the Cursor editor wrote most of the code from written specifications. I chose the direction, reviewed every plan and result, ran every experiment and kept the record.
 
@@ -165,7 +181,7 @@ pytest
 
 `pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The wiring files are already in `data/`, so the two fetch scripts are only needed to download them again.
 
-Figures 10 to 18 (current model). Run them in this order, because later summaries and identity checks read earlier results. Times are from one Windows laptop.
+Figures 10 to 19a (current model). Run them in this order, because later summaries and identity checks read earlier results. Times are from one Windows laptop.
 
 ```bash
 python scripts/fetch_hemibrain_kc_mbon.py       # optional; needs NEUPRINT_TOKEN
@@ -189,6 +205,8 @@ python scripts/fig17_summary.py
 python scripts/make_figures_14_to_16.py         # also draws Figure 17
 python scripts/fig18_robustness.py              # about 8 minutes; checks itself against results/fig16_auc.csv
 python scripts/fig18_summary.py
+python scripts/fig19_identification.py          # about 10 minutes; checks itself against Figure 18
+python scripts/fig19_summary.py
 ```
 
 Figures 1 to 9 (early model; see [docs/early_results.md](docs/early_results.md)):
@@ -231,7 +249,8 @@ Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs 
 - [x] Model-based decoders: hit-count likelihood, fitted baseline, per-KC firing rates (Figures 14–16)
 - [x] EM visibility of depression (Figure 17)
 - [x] Robustness to wrong KC codes and to similar distractors (Figure 18)
-- [ ] The challenge's fly experiment: 1 of 32 odors, reported in bits
+- [x] The challenge's fly experiment: 1 of 32 odors, reported in bits (Figure 19a, random odors)
+- [ ] 1 of 32 with partial EM visibility
 - [ ] Real odors from measured glomerular responses
 - [ ] Figure 17 at the strong end of the measured η (about 0.9)
 - [ ] Route memories to real compartments (DAN-to-compartment map)
