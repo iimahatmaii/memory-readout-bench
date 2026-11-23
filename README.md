@@ -1,10 +1,10 @@
 # memory-readout-bench
 
-**Can a learned memory be read from a static wiring diagram?** This repository is a simulation benchmark for that question, built on the fruit fly mushroom body with real connectome wiring. I simulate dopamine-gated learning on the hemibrain's Kenyon-cell-to-output-neuron synapses, degrade the weights the way electron microscopy (EM) would, and measure how well decoders can tell which odors the simulated fly learned.
+**Can a learned memory be read from a static wiring diagram?** This repository is a simulation benchmark for that question, built on the fruit fly mushroom body with real connectome wiring. I simulate dopamine-gated learning on the hemibrain's Kenyon-cell-to-output-neuron synapses, degrade the weights the way electron microscopy (EM) would, and measure how well decoders can tell which odors the simulated fly learned. The setting is the fly experiment that the Memory Decoding Challenge itself proposes (train a fly on one of about 32 odors, then identify that odor from its connectome); see [how this benchmark maps onto it](#relation-to-the-challenges-fly-experiment).
 
 **Main result, in this model:** the limit is set less by the decoder than by biology.
 
-- A decoder that models how memories are written, and how often each Kenyon cell fires, recovers learned odors almost perfectly from exact synapse sizes when the pre-learning weights are known: AUC 0.9998 at 80 stored memories and 0.979 at 640 (chance is 0.5).
+- A decoder that models how memories are written, and how often each Kenyon cell fires, recovers learned odors almost perfectly from exact synapse sizes when the pre-learning weights are known: AUC 0.9998 at 80 stored memories and 0.979 at 640 (chance is 0.5). This needs each candidate odor's Kenyon-cell code: with 10% of those cells wrong it drops to 0.81 at 160 memories, but a version that tolerates a few wrong cells keeps 0.99 (Figure 18).
 - Without the animal's pre-learning weights, modelling their spread still gives AUC 0.931 at 80 memories under typical EM noise, against 0.993 when the same decoder is given the true pre-learning weights. This assumes each weakened synapse looks clearly smaller in EM.
 - What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with typical noise and no pre-learning weights falls to 0.60 at 160 memories (at `η = 0.6`, the weak end of the measured range). That fraction has not been measured.
 
@@ -20,7 +20,7 @@ Each run simulates one fly:
 
 Results are means over 50 independent runs (seeds) per condition (Figure 17: 20, or 10 for its model-based decoders at `η` = 0.5 and 0.7), and decoders are compared on the same runs.
 
-This is a recognition task (is this odor stored?), not recall (what is stored?), because the decoder is given the candidates. That is also the form of the simplest real test: train some flies on odor A and others on odor B, then ask which odor each connectome stored. Early experiments without a candidate list are in [docs/early_results.md](docs/early_results.md).
+This is a recognition task (is this odor stored?), not recall (what is stored?), because the decoder is given the candidates. It is also the form of the challenge's own fly experiment ([below](#relation-to-the-challenges-fly-experiment)), where the decoder picks the trained odor from a list of about 32. Early experiments without a candidate list are in [docs/early_results.md](docs/early_results.md).
 
 Why 80 to 640 memories? A lab fly is trained on one or two odors, but its synapses also carry an unknown history of everything else it has learned. `K` stands in for that background and maps how readability degrades with load.
 
@@ -31,9 +31,9 @@ Why 80 to 640 memories? A lab fly is trained on one or two odors, but its synaps
 - **Output wiring.** Real hemibrain KC-to-MBON synapse counts, grouped into 36 MBON-type channels (71 cells; types as in Li et al. 2020), used as the pre-learning weights `W0`.
 - **Learning.** Each memory picks one channel at random and multiplies the weights of the odor's active KCs in that channel by `(1 − η)`. After `K` memories `W = W0 · (1 − η)^h`, where `h` counts the memories that weakened that synapse. The default is `η = 0.8`; values from 0.5 to 0.95 are tested.
 - **Measurement.** The decoder sees exact weights, or weakened/not-weakened labels, with lognormal size noise (`σ = 0.52`, "typical", or `σ = 1.04`, "heavy") and missed synapses (11% or 22%). The typical values come from EM of mouse cortex (Dorkenwald et al. 2022); heavy is twice typical. Figure 17 adds a visibility `v`: the fraction of the weakening that shows up as a change in size.
-- **Decoders.** Two simple ones: the fractional drop in an odor's drive into each channel, and a binomial test of how many of the odor's synapses look weakened. And a model-based one: the likelihood ratio of "learned in this channel" against "not learned", from a model of the hidden hit counts `h`, with per-KC firing rates and, when the pre-learning weights are unknown, a per-channel lognormal model of them fitted by expectation–maximization.
+- **Decoders.** Two simple ones: the fractional drop in an odor's drive into each channel, and a binomial test of how many of the odor's synapses look weakened. And a model-based one: the likelihood ratio of "learned in this channel" against "not learned", from a model of the hidden hit counts `h`, with per-KC firing rates and, when the pre-learning weights are unknown, a per-channel lognormal model of them fitted by expectation–maximization. A tolerant version (Figure 18) caps how much one unweakened synapse can count against an odor.
 
-**What each decoder is told.** All decoders get the true input wiring, so they compute each candidate odor's exact KC code (real KC responses vary from trial to trial; this has not been tested yet), and they know which KC–MBON pairs are connected.
+**What each decoder is told.** All decoders get the true input wiring, so they compute each candidate odor's exact KC code (real KC responses vary from trial to trial; Figure 18 tests wrong codes), and they know which KC–MBON pairs are connected.
 
 | Decoder | Pre-learning weights | Also told |
 | --- | --- | --- |
@@ -73,6 +73,22 @@ Model-based decoder, graded visibility (every weakened synapse looks partly smal
 
 With exact sizes and known pre-learning weights, any visible change suffices. Without the pre-learning weights, even exact sizes fall from 0.933 at full visibility to 0.572 at half, because a small visible step cannot be told apart from the natural spread of synapse sizes. In the all-or-none form (each weakening leaves a full mark or none), a decoder that assumes every memory leaves a mark fails with exact sizes and known `W0` at half visibility (0.519), while one told `v` scores 0.949.
 
+### 4. Wrong Kenyon cells and similar odors: a tolerant decoder holds up (Figure 18)
+
+![Figure 18: robustness to wrong KC codes and similar odors](figures/fig18_robustness.png)
+
+A real decoder must predict each candidate odor's KC code from the wiring, and real KC responses vary. Figure 18 swaps a fraction ε of each candidate's 88 active KCs for wrong ones (every decoder gets the same wrong codes), and separately makes each distractor share 30% or 50% of its KCs with a learned odor. It uses a fresh block of runs (seeds 5000 to 5019, `η = 0.8`). AUC at 160 memories:
+
+| Condition | ε = 0 | 0.05 | 0.10 | 0.20 |
+| --- | --- | --- | --- | --- |
+| Exact sizes, known `W0`: model-based | 1.000 | 0.941 | 0.809 | 0.659 |
+| Exact sizes, known `W0`: model-based, tolerant | 0.998 | 0.995 | 0.990 | 0.963 |
+| Exact sizes, known `W0`: binomial | 0.906 | 0.898 | 0.886 | 0.867 |
+| Typical EM noise, known `W0`: model-based | 0.982 | 0.973 | 0.955 | 0.903 |
+| Typical EM noise, unknown `W0`: model-based | 0.900 | 0.888 | 0.869 | 0.813 |
+
+On exact sizes the standard model-based decoder is fragile: it treats one untouched synapse as near-proof that an odor was not learned, so a few wrong cells sink a learned odor, and at 10% wrong cells it falls below the binomial decoder. Capping how much one synapse can count against an odor (a log-likelihood floor of log 0.05 instead of log 10⁻¹²) removes most of that loss and costs little when the code is right (0.998 against 1.000 at 160 memories, 0.941 against 0.980 at 640). With typical EM noise the decoder already expects odd-looking synapses: the cap changes nothing with known `W0` (and lowers the decoder without `W0` by 0.01 to 0.02), and 10% wrong cells cost about 0.03. Similar distractors cost little: with typical noise and known `W0`, 0.982, 0.981 and 0.953 at about 10%, 30% and 50% overlap. These distractors are blends of a random odor and a learned one, a stand-in for real odor pairs.
+
 ### Supporting results (Figures 10 to 14)
 
 These figures trace how the decoders above were reached on the real output wiring.
@@ -100,24 +116,38 @@ These figures trace how the decoders above were reached on the real output wirin
 ## What this does not show
 
 1. **Recognition, not recall.** The decoder ranks a given list of candidate odors. Without a list, the early toy model rebuilds a single memory from the wiring (centered cosine 0.92), but ten memories blend (0.39; [docs/early_results.md](docs/early_results.md)).
-2. **The scores are upper bounds.** The model-based decoder assumes the same learning rule that generated the data and is told what the table in [Model](#model) lists, including each candidate odor's exact KC code. Two mismatches have been tested: real pre-learning weights are not lognormal (the decoder still works), and all-or-none visibility (it fails unless told `v`). Systematic mismatch tests are next, starting with errors in the KC code.
-3. **Odors are less similar than real ones.** Two model odors share about 10% of their active KCs. 3-octanol and 4-methylcyclohexanol, which flies tell apart easily, share about 30% (Hige et al. 2015). How much more similar distractors would lower these AUCs has not yet been measured in this model.
+2. **The scores are upper bounds.** The model-based decoder assumes the same learning rule that generated the data and is told what the table in [Model](#model) lists, including each candidate odor's exact KC code. Two mismatches have been tested: real pre-learning weights are not lognormal (the decoder still works), and all-or-none visibility (it fails unless told `v`). Errors in the KC code are tested in Figure 18; mismatches in the learning rule and its compartments are not yet tested.
+3. **Odors are random, not real chemicals.** Two random model odors share about 10% of their active KCs; 3-octanol and 4-methylcyclohexanol, which flies tell apart easily, share about 30% (Hige et al. 2015). Blended distractors at 30% and 50% overlap cost little (Figure 18), but blends are not real odors. The real test uses measured glomerular responses to specific odors (next section).
 4. **Learning is simplified.** Each memory weakens one randomly chosen channel, by the same factor, permanently and without noise. One pairing weakens the KC-to-MBON-γ1pedc synapse by about 90% in a living fly (Hige et al. 2015) and about 55% in an isolated brain (Yamada, Davidson & Hige 2024), so the tested `η` values span the measured range. Real depression also differs between compartments and KC types, fades within about 10 minutes at some synapses, and coexists with a slower potentiation (Yamada et al. 2024).
 5. **The measurement is borrowed, and there is one animal.** The EM noise parameters come from mouse cortex, not fly. Whether the weakening is structurally visible is unknown. All results use one fly's wiring, whose "pre-learning" weights already carry that fly's own experience.
 
+## Relation to the challenge's fly experiment
+
+The Memory Decoding Challenge's own first proposed experiment ([Experiment 01](https://aspirationalneuroscience.org/experiments/)) is this setting. A fly learns to associate one of about 32 odors with shock. The decoder predicts each odor's KC ensemble from the connectome and looks for KC-to-MBON depression concentrated in one odor's ensemble; naming the right odor would be worth about 5 bits. The experiment lists two preconditions: the trace must be readable in a single fly, and the KC-ensemble predictions must be accurate. This benchmark puts numbers on both.
+
+| Experiment 01 | This benchmark | Status |
+| --- | --- | --- |
+| Trace readable in one fly, without its pre-learning weights | Figure 16 (pre-learning weights modelled within the animal), Figure 17 (EM visibility) | Done |
+| Accurate KC-ensemble predictions | Figure 18 (wrong KCs in the predicted codes) | Done |
+| One odor out of about 32 (about 5 bits) | AUC over `K` learned odors against `K` distractors | Not yet: needs a 1-of-32 test reported in bits |
+| Real odors with known glomerular responses | Random odors, and blends for similar odors | Not yet |
+| Memory in shock-related compartments | One random channel of 36 per memory | Not yet |
+| Memory present at 24 hours | Depression sizes from recordings over minutes to about an hour | Not yet |
+
 ## The experiment this points to
 
-The missing number is the structural fraction of learning-induced depression at KC-to-MBON synapses. It could be measured by comparing synapse number and size (for example T-bar or active-zone size) in a well-studied compartment such as γ1pedc (Aso et al. 2014; Hige et al. 2015) between flies trained on a known odor and untrained controls. Figure 17 translates that fraction into expected readability.
+The missing number is the structural fraction of learning-induced depression at KC-to-MBON synapses. The one structural change reported so far is a rise, not a fall, and it does not last: after paired aversive conditioning, the active-zone proteins Bruchpilot and Unc13A increase in Kenyon cells for a few hours, with lobe-specific dynamics (Turrel et al. 2022). Whether a lasting, odor-specific mark exists, and in which direction, could be measured by comparing synapse number and size (for example T-bar or active-zone size) in a well-studied compartment such as γ1pedc (Aso et al. 2014; Hige et al. 2015) between flies trained on a known odor and untrained controls. Figure 17 translates that fraction into expected readability.
 
 ## Related work
 
-Reconstructing stored patterns from synaptic connectivity has been studied theoretically in recurrent attractor networks (Goldt et al. 2023). This project asks the same kind of question for a feedforward circuit where the storage site and learning rule are known, on real wiring, with an explicit EM measurement model.
+Reconstructing stored patterns from synaptic connectivity has been studied theoretically in recurrent attractor networks (Goldt et al. 2023). This project asks the same kind of question for a feedforward circuit where the storage site and learning rule are known, on real wiring, with an explicit EM measurement model. On the measurement side, Bartol et al. (2015) estimated that synapse size in rat hippocampus distinguishes about 26 strength levels, and Dorkenwald et al. (2022) found that cortical synapse sizes fall into two states plus noise, which is the basis of this project's EM model.
 
 ## How this was built
 
-- Python (NumPy, SciPy) with 142 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
+- Python (NumPy, SciPy) with 149 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
 - [docs/decision_log.md](docs/decision_log.md) records every modelling choice, run and result with its date; corrections are added as new rows rather than by editing old ones.
-- From Figure 12 on, a prediction with six checkable parts was written into the decision log before each run and scored afterwards: 3, 5, 4, 1, 2 and 6 of 6 parts right for Figures 12 to 17. The Figure 16 prediction was logged after its sweep had started, and the Figure 17 prediction after seeing one seed's fitted step sizes.
+- From Figure 12 on, a prediction with six checkable parts was written into the decision log before each run and scored afterwards: 3, 5, 4, 1, 2, 6 and 6 of 6 parts right for Figures 12 to 18. The Figure 16 prediction was logged after its sweep had started, the Figure 17 prediction after seeing one seed's fitted step sizes, and two parts of the Figure 18 prediction after an independent review had reported numbers for the same cells.
+- Before release, an independent AI review of the code and claims found one bug (a shared random stream in Figure 13) and three overstated claims; all were fixed and logged.
 - The project was built with AI assistance. Claude (Anthropic) helped design the experiments, wrote the logged predictions, and helped interpret the results and draft this README. Coding agents in the Cursor editor wrote most of the code from written specifications. I chose the direction, reviewed every plan and result, ran every experiment and kept the record.
 
 ## Data and attribution
@@ -135,7 +165,7 @@ pytest
 
 `pip install -e ".[dev]"` if you want pytest installed via the project's optional deps. The wiring files are already in `data/`, so the two fetch scripts are only needed to download them again.
 
-Figures 10 to 17 (current model). Run them in this order, because later summaries and identity checks read earlier results. Times are from one Windows laptop.
+Figures 10 to 18 (current model). Run them in this order, because later summaries and identity checks read earlier results. Times are from one Windows laptop.
 
 ```bash
 python scripts/fetch_hemibrain_kc_mbon.py       # optional; needs NEUPRINT_TOKEN
@@ -157,6 +187,8 @@ python scripts/fig16_summary.py
 python scripts/fig17_visibility.py              # about 3 hours; checks itself against results/fig16_auc.csv
 python scripts/fig17_summary.py
 python scripts/make_figures_14_to_16.py         # also draws Figure 17
+python scripts/fig18_robustness.py              # about 8 minutes; checks itself against results/fig16_auc.csv
+python scripts/fig18_summary.py
 ```
 
 Figures 1 to 9 (early model; see [docs/early_results.md](docs/early_results.md)):
@@ -198,19 +230,24 @@ Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs 
 - [x] Noisy EM readout and unknown starting weights (Figures 12–13)
 - [x] Model-based decoders: hit-count likelihood, fitted baseline, per-KC firing rates (Figures 14–16)
 - [x] EM visibility of depression (Figure 17)
-- [ ] Odor similarity calibrated to measured KC overlap
+- [x] Robustness to wrong KC codes and to similar distractors (Figure 18)
+- [ ] The challenge's fly experiment: 1 of 32 odors, reported in bits
+- [ ] Real odors from measured glomerular responses
 - [ ] Figure 17 at the strong end of the measured η (about 0.9)
 - [ ] Route memories to real compartments (DAN-to-compartment map)
 - [ ] Model-mismatch tests: compartment-specific η and lifetime, recovery, potentiation, noisy learning
-- [ ] Second animal (FlyWire) as reference animal
+- [ ] Species-average priors from several fly connectomes (KCs cannot be matched one-to-one across flies)
 - [ ] Preprint
 
 ## References
 
 - Aso, Y., Hattori, D., Yu, Y., et al. (2014). The neuronal architecture of the mushroom body provides a logic for associative learning. eLife 3:e04577.
+- Aspirational Neuroscience. Experiments that would win: Experiment 01, Drosophila mushroom body. https://aspirationalneuroscience.org/experiments/ (accessed 2026-11-23).
+- Bartol, T. M., Bromer, C., Kinney, J., et al. (2015). Nanoconnectomic upper bound on the variability of synaptic plasticity. eLife 4:e10778.
 - Dorkenwald, S., et al. (2022). Binary and analog variation of synapses between cortical pyramidal neurons. eLife 11:e76120.
 - Goldt, S., Krzakala, F., Zdeborová, L., & Brunel, N. (2023). Bayesian reconstruction of memories stored in neural networks from their connectivity. PLoS Computational Biology 19(1):e1010813.
 - Hige, T., Aso, Y., Modi, M. N., Rubin, G. M., & Turner, G. C. (2015). Heterosynaptic plasticity underlies aversive olfactory learning in Drosophila. Neuron 88:985–998.
 - Li, F., Lindsey, J. W., Marin, E. C., et al. (2020). The connectome of the adult Drosophila mushroom body provides insights into function. eLife 9:e62576.
 - Scheffer, L. K., Xu, C. S., Januszewski, M., et al. (2020). A connectome and analysis of the adult Drosophila central brain. eLife 9:e57443.
+- Turrel, O., Ramesh, N., Escher, M. J. F., et al. (2022). Transient active zone remodeling in the Drosophila mushroom body supports memory. Current Biology.
 - Yamada, D., Davidson, A. M., & Hige, T. (2024). Cyclic nucleotide-induced bidirectional long-term synaptic plasticity in Drosophila mushroom body. Journal of Physiology 602:2019–2045.
