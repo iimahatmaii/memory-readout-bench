@@ -1,0 +1,481 @@
+trained_odor,condition,decoder,n_trials,p_correct
+1-butanol,door_any_all,binomial,9,0.6666666666666666
+1-butanol,door_any_all,model_known,9,0.6666666666666666
+1-butanol,door_any_all,model_unknown,9,0.4444444444444444
+1-butanol,door_ppl1_all,binomial,9,0.6666666666666666
+1-butanol,door_ppl1_all,model_known,9,0.8888888888888888
+1-butanol,door_ppl1_all,model_unknown,9,0.6666666666666666
+1-butanol,door_ppl1_ppl1,binomial,9,0.6666666666666666
+1-butanol,door_ppl1_ppl1,model_known,9,1.0
+1-butanol,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+1-butanol,door_y1pedc_all,binomial,9,1.0
+1-butanol,door_y1pedc_all,model_known,9,1.0
+1-butanol,door_y1pedc_all,model_unknown,9,1.0
+1-butanol,door_y1pedc_y1pedc,binomial,9,1.0
+1-butanol,door_y1pedc_y1pedc,model_known,9,1.0
+1-butanol,door_y1pedc_y1pedc,model_unknown,9,1.0
+1-hexanol,door_any_all,binomial,9,0.8888888888888888
+1-hexanol,door_any_all,model_known,9,1.0
+1-hexanol,door_any_all,model_unknown,9,0.7777777777777778
+1-hexanol,door_ppl1_all,binomial,9,0.7777777777777778
+1-hexanol,door_ppl1_all,model_known,9,1.0
+1-hexanol,door_ppl1_all,model_unknown,9,0.7777777777777778
+1-hexanol,door_ppl1_ppl1,binomial,9,1.0
+1-hexanol,door_ppl1_ppl1,model_known,9,1.0
+1-hexanol,door_ppl1_ppl1,model_unknown,9,0.8888888888888888
+1-hexanol,door_y1pedc_all,binomial,9,1.0
+1-hexanol,door_y1pedc_all,model_known,9,1.0
+1-hexanol,door_y1pedc_all,model_unknown,9,1.0
+1-hexanol,door_y1pedc_y1pedc,binomial,9,1.0
+1-hexanol,door_y1pedc_y1pedc,model_known,9,1.0
+1-hexanol,door_y1pedc_y1pedc,model_unknown,9,1.0
+1-octen-3-ol,door_any_all,binomial,9,0.7777777777777778
+1-octen-3-ol,door_any_all,model_known,9,1.0
+1-octen-3-ol,door_any_all,model_unknown,9,0.8888888888888888
+1-octen-3-ol,door_ppl1_all,binomial,9,0.6666666666666666
+1-octen-3-ol,door_ppl1_all,model_known,9,0.8888888888888888
+1-octen-3-ol,door_ppl1_all,model_unknown,9,0.6666666666666666
+1-octen-3-ol,door_ppl1_ppl1,binomial,9,0.6666666666666666
+1-octen-3-ol,door_ppl1_ppl1,model_known,9,0.8888888888888888
+1-octen-3-ol,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+1-octen-3-ol,door_y1pedc_all,binomial,9,1.0
+1-octen-3-ol,door_y1pedc_all,model_known,9,1.0
+1-octen-3-ol,door_y1pedc_all,model_unknown,9,1.0
+1-octen-3-ol,door_y1pedc_y1pedc,binomial,9,1.0
+1-octen-3-ol,door_y1pedc_y1pedc,model_known,9,1.0
+1-octen-3-ol,door_y1pedc_y1pedc,model_unknown,9,1.0
+"2,3-butanediol",door_any_all,binomial,9,0.8888888888888888
+"2,3-butanediol",door_any_all,model_known,9,1.0
+"2,3-butanediol",door_any_all,model_unknown,9,0.6666666666666666
+"2,3-butanediol",door_ppl1_all,binomial,9,0.5555555555555556
+"2,3-butanediol",door_ppl1_all,model_known,9,0.7777777777777778
+"2,3-butanediol",door_ppl1_all,model_unknown,9,0.3333333333333333
+"2,3-butanediol",door_ppl1_ppl1,binomial,9,0.5555555555555556
+"2,3-butanediol",door_ppl1_ppl1,model_known,9,0.7777777777777778
+"2,3-butanediol",door_ppl1_ppl1,model_unknown,9,0.3333333333333333
+"2,3-butanediol",door_y1pedc_all,binomial,9,1.0
+"2,3-butanediol",door_y1pedc_all,model_known,9,1.0
+"2,3-butanediol",door_y1pedc_all,model_unknown,9,1.0
+"2,3-butanediol",door_y1pedc_y1pedc,binomial,9,1.0
+"2,3-butanediol",door_y1pedc_y1pedc,model_known,9,1.0
+"2,3-butanediol",door_y1pedc_y1pedc,model_unknown,9,1.0
+"2,3-butanedione",door_any_all,binomial,9,0.8888888888888888
+"2,3-butanedione",door_any_all,model_known,9,0.8888888888888888
+"2,3-butanedione",door_any_all,model_unknown,9,0.8888888888888888
+"2,3-butanedione",door_ppl1_all,binomial,9,0.6666666666666666
+"2,3-butanedione",door_ppl1_all,model_known,9,0.6666666666666666
+"2,3-butanedione",door_ppl1_all,model_unknown,9,0.6666666666666666
+"2,3-butanedione",door_ppl1_ppl1,binomial,9,0.6666666666666666
+"2,3-butanedione",door_ppl1_ppl1,model_known,9,0.7777777777777778
+"2,3-butanedione",door_ppl1_ppl1,model_unknown,9,0.4444444444444444
+"2,3-butanedione",door_y1pedc_all,binomial,9,1.0
+"2,3-butanedione",door_y1pedc_all,model_known,9,1.0
+"2,3-butanedione",door_y1pedc_all,model_unknown,9,1.0
+"2,3-butanedione",door_y1pedc_y1pedc,binomial,9,1.0
+"2,3-butanedione",door_y1pedc_y1pedc,model_known,9,1.0
+"2,3-butanedione",door_y1pedc_y1pedc,model_unknown,9,1.0
+2-butanone,door_any_all,binomial,9,0.6666666666666666
+2-butanone,door_any_all,model_known,9,0.8888888888888888
+2-butanone,door_any_all,model_unknown,9,0.7777777777777778
+2-butanone,door_ppl1_all,binomial,9,0.6666666666666666
+2-butanone,door_ppl1_all,model_known,9,0.8888888888888888
+2-butanone,door_ppl1_all,model_unknown,9,0.6666666666666666
+2-butanone,door_ppl1_ppl1,binomial,9,0.6666666666666666
+2-butanone,door_ppl1_ppl1,model_known,9,0.8888888888888888
+2-butanone,door_ppl1_ppl1,model_unknown,9,0.6666666666666666
+2-butanone,door_y1pedc_all,binomial,9,1.0
+2-butanone,door_y1pedc_all,model_known,9,1.0
+2-butanone,door_y1pedc_all,model_unknown,9,1.0
+2-butanone,door_y1pedc_y1pedc,binomial,9,1.0
+2-butanone,door_y1pedc_y1pedc,model_known,9,1.0
+2-butanone,door_y1pedc_y1pedc,model_unknown,9,1.0
+2-heptanone,door_any_all,binomial,9,0.8888888888888888
+2-heptanone,door_any_all,model_known,9,1.0
+2-heptanone,door_any_all,model_unknown,9,0.6666666666666666
+2-heptanone,door_ppl1_all,binomial,9,0.8888888888888888
+2-heptanone,door_ppl1_all,model_known,9,1.0
+2-heptanone,door_ppl1_all,model_unknown,9,0.5555555555555556
+2-heptanone,door_ppl1_ppl1,binomial,9,0.8888888888888888
+2-heptanone,door_ppl1_ppl1,model_known,9,1.0
+2-heptanone,door_ppl1_ppl1,model_unknown,9,0.6666666666666666
+2-heptanone,door_y1pedc_all,binomial,9,1.0
+2-heptanone,door_y1pedc_all,model_known,9,1.0
+2-heptanone,door_y1pedc_all,model_unknown,9,1.0
+2-heptanone,door_y1pedc_y1pedc,binomial,9,1.0
+2-heptanone,door_y1pedc_y1pedc,model_known,9,1.0
+2-heptanone,door_y1pedc_y1pedc,model_unknown,9,1.0
+2-methylphenol,door_any_all,binomial,9,0.7777777777777778
+2-methylphenol,door_any_all,model_known,9,0.8888888888888888
+2-methylphenol,door_any_all,model_unknown,9,0.5555555555555556
+2-methylphenol,door_ppl1_all,binomial,9,0.6666666666666666
+2-methylphenol,door_ppl1_all,model_known,9,0.8888888888888888
+2-methylphenol,door_ppl1_all,model_unknown,9,0.5555555555555556
+2-methylphenol,door_ppl1_ppl1,binomial,9,0.6666666666666666
+2-methylphenol,door_ppl1_ppl1,model_known,9,0.8888888888888888
+2-methylphenol,door_ppl1_ppl1,model_unknown,9,0.5555555555555556
+2-methylphenol,door_y1pedc_all,binomial,9,1.0
+2-methylphenol,door_y1pedc_all,model_known,9,1.0
+2-methylphenol,door_y1pedc_all,model_unknown,9,1.0
+2-methylphenol,door_y1pedc_y1pedc,binomial,9,1.0
+2-methylphenol,door_y1pedc_y1pedc,model_known,9,1.0
+2-methylphenol,door_y1pedc_y1pedc,model_unknown,9,1.0
+3-octanol,door_any_all,binomial,9,0.7777777777777778
+3-octanol,door_any_all,model_known,9,1.0
+3-octanol,door_any_all,model_unknown,9,0.6666666666666666
+3-octanol,door_ppl1_all,binomial,9,0.7777777777777778
+3-octanol,door_ppl1_all,model_known,9,0.8888888888888888
+3-octanol,door_ppl1_all,model_unknown,9,0.3333333333333333
+3-octanol,door_ppl1_ppl1,binomial,9,0.7777777777777778
+3-octanol,door_ppl1_ppl1,model_known,9,0.8888888888888888
+3-octanol,door_ppl1_ppl1,model_unknown,9,0.4444444444444444
+3-octanol,door_y1pedc_all,binomial,9,1.0
+3-octanol,door_y1pedc_all,model_known,9,1.0
+3-octanol,door_y1pedc_all,model_unknown,9,1.0
+3-octanol,door_y1pedc_y1pedc,binomial,9,1.0
+3-octanol,door_y1pedc_y1pedc,model_known,9,1.0
+3-octanol,door_y1pedc_y1pedc,model_unknown,9,1.0
+4-methylcyclohexanol,door_any_all,binomial,9,0.8888888888888888
+4-methylcyclohexanol,door_any_all,model_known,9,1.0
+4-methylcyclohexanol,door_any_all,model_unknown,9,0.7777777777777778
+4-methylcyclohexanol,door_ppl1_all,binomial,9,0.8888888888888888
+4-methylcyclohexanol,door_ppl1_all,model_known,9,1.0
+4-methylcyclohexanol,door_ppl1_all,model_unknown,9,0.6666666666666666
+4-methylcyclohexanol,door_ppl1_ppl1,binomial,9,0.8888888888888888
+4-methylcyclohexanol,door_ppl1_ppl1,model_known,9,1.0
+4-methylcyclohexanol,door_ppl1_ppl1,model_unknown,9,0.8888888888888888
+4-methylcyclohexanol,door_y1pedc_all,binomial,9,1.0
+4-methylcyclohexanol,door_y1pedc_all,model_known,9,1.0
+4-methylcyclohexanol,door_y1pedc_all,model_unknown,9,1.0
+4-methylcyclohexanol,door_y1pedc_y1pedc,binomial,9,1.0
+4-methylcyclohexanol,door_y1pedc_y1pedc,model_known,9,1.0
+4-methylcyclohexanol,door_y1pedc_y1pedc,model_unknown,9,1.0
+E2-hexenal,door_any_all,binomial,9,0.8888888888888888
+E2-hexenal,door_any_all,model_known,9,1.0
+E2-hexenal,door_any_all,model_unknown,9,0.8888888888888888
+E2-hexenal,door_ppl1_all,binomial,9,0.8888888888888888
+E2-hexenal,door_ppl1_all,model_known,9,0.8888888888888888
+E2-hexenal,door_ppl1_all,model_unknown,9,0.8888888888888888
+E2-hexenal,door_ppl1_ppl1,binomial,9,0.8888888888888888
+E2-hexenal,door_ppl1_ppl1,model_known,9,0.8888888888888888
+E2-hexenal,door_ppl1_ppl1,model_unknown,9,0.8888888888888888
+E2-hexenal,door_y1pedc_all,binomial,9,1.0
+E2-hexenal,door_y1pedc_all,model_known,9,1.0
+E2-hexenal,door_y1pedc_all,model_unknown,9,1.0
+E2-hexenal,door_y1pedc_y1pedc,binomial,9,1.0
+E2-hexenal,door_y1pedc_y1pedc,model_known,9,1.0
+E2-hexenal,door_y1pedc_y1pedc,model_unknown,9,1.0
+acetic acid,door_any_all,binomial,9,0.8888888888888888
+acetic acid,door_any_all,model_known,9,1.0
+acetic acid,door_any_all,model_unknown,9,0.4444444444444444
+acetic acid,door_ppl1_all,binomial,9,0.7777777777777778
+acetic acid,door_ppl1_all,model_known,9,1.0
+acetic acid,door_ppl1_all,model_unknown,9,0.7777777777777778
+acetic acid,door_ppl1_ppl1,binomial,9,0.8888888888888888
+acetic acid,door_ppl1_ppl1,model_known,9,1.0
+acetic acid,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+acetic acid,door_y1pedc_all,binomial,9,1.0
+acetic acid,door_y1pedc_all,model_known,9,1.0
+acetic acid,door_y1pedc_all,model_unknown,9,1.0
+acetic acid,door_y1pedc_y1pedc,binomial,9,1.0
+acetic acid,door_y1pedc_y1pedc,model_known,9,1.0
+acetic acid,door_y1pedc_y1pedc,model_unknown,9,1.0
+acetone,door_any_all,binomial,9,0.8888888888888888
+acetone,door_any_all,model_known,9,0.8888888888888888
+acetone,door_any_all,model_unknown,9,0.5555555555555556
+acetone,door_ppl1_all,binomial,9,0.7777777777777778
+acetone,door_ppl1_all,model_known,9,1.0
+acetone,door_ppl1_all,model_unknown,9,0.4444444444444444
+acetone,door_ppl1_ppl1,binomial,9,1.0
+acetone,door_ppl1_ppl1,model_known,9,1.0
+acetone,door_ppl1_ppl1,model_unknown,9,0.4444444444444444
+acetone,door_y1pedc_all,binomial,9,1.0
+acetone,door_y1pedc_all,model_known,9,1.0
+acetone,door_y1pedc_all,model_unknown,9,1.0
+acetone,door_y1pedc_y1pedc,binomial,9,1.0
+acetone,door_y1pedc_y1pedc,model_known,9,1.0
+acetone,door_y1pedc_y1pedc,model_unknown,9,1.0
+ammonium hydroxide,door_any_all,binomial,9,0.6666666666666666
+ammonium hydroxide,door_any_all,model_known,9,0.7777777777777778
+ammonium hydroxide,door_any_all,model_unknown,9,0.2222222222222222
+ammonium hydroxide,door_ppl1_all,binomial,9,0.4444444444444444
+ammonium hydroxide,door_ppl1_all,model_known,9,0.5555555555555556
+ammonium hydroxide,door_ppl1_all,model_unknown,9,0.4444444444444444
+ammonium hydroxide,door_ppl1_ppl1,binomial,9,0.4444444444444444
+ammonium hydroxide,door_ppl1_ppl1,model_known,9,0.6666666666666666
+ammonium hydroxide,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+ammonium hydroxide,door_y1pedc_all,binomial,9,1.0
+ammonium hydroxide,door_y1pedc_all,model_known,9,1.0
+ammonium hydroxide,door_y1pedc_all,model_unknown,9,1.0
+ammonium hydroxide,door_y1pedc_y1pedc,binomial,9,1.0
+ammonium hydroxide,door_y1pedc_y1pedc,model_known,9,1.0
+ammonium hydroxide,door_y1pedc_y1pedc,model_unknown,9,1.0
+benzaldehyde,door_any_all,binomial,9,0.7777777777777778
+benzaldehyde,door_any_all,model_known,9,1.0
+benzaldehyde,door_any_all,model_unknown,9,0.7777777777777778
+benzaldehyde,door_ppl1_all,binomial,9,0.7777777777777778
+benzaldehyde,door_ppl1_all,model_known,9,0.8888888888888888
+benzaldehyde,door_ppl1_all,model_unknown,9,0.6666666666666666
+benzaldehyde,door_ppl1_ppl1,binomial,9,0.7777777777777778
+benzaldehyde,door_ppl1_ppl1,model_known,9,0.8888888888888888
+benzaldehyde,door_ppl1_ppl1,model_unknown,9,0.6666666666666666
+benzaldehyde,door_y1pedc_all,binomial,9,1.0
+benzaldehyde,door_y1pedc_all,model_known,9,1.0
+benzaldehyde,door_y1pedc_all,model_unknown,9,1.0
+benzaldehyde,door_y1pedc_y1pedc,binomial,9,1.0
+benzaldehyde,door_y1pedc_y1pedc,model_known,9,1.0
+benzaldehyde,door_y1pedc_y1pedc,model_unknown,9,1.0
+butanal,door_any_all,binomial,9,0.8888888888888888
+butanal,door_any_all,model_known,9,1.0
+butanal,door_any_all,model_unknown,9,0.6666666666666666
+butanal,door_ppl1_all,binomial,9,0.6666666666666666
+butanal,door_ppl1_all,model_known,9,0.8888888888888888
+butanal,door_ppl1_all,model_unknown,9,0.5555555555555556
+butanal,door_ppl1_ppl1,binomial,9,0.7777777777777778
+butanal,door_ppl1_ppl1,model_known,9,0.8888888888888888
+butanal,door_ppl1_ppl1,model_unknown,9,0.6666666666666666
+butanal,door_y1pedc_all,binomial,9,1.0
+butanal,door_y1pedc_all,model_known,9,1.0
+butanal,door_y1pedc_all,model_unknown,9,1.0
+butanal,door_y1pedc_y1pedc,binomial,9,1.0
+butanal,door_y1pedc_y1pedc,model_known,9,1.0
+butanal,door_y1pedc_y1pedc,model_unknown,9,1.0
+butyric acid,door_any_all,binomial,9,1.0
+butyric acid,door_any_all,model_known,9,1.0
+butyric acid,door_any_all,model_unknown,9,0.8888888888888888
+butyric acid,door_ppl1_all,binomial,9,0.6666666666666666
+butyric acid,door_ppl1_all,model_known,9,0.8888888888888888
+butyric acid,door_ppl1_all,model_unknown,9,0.4444444444444444
+butyric acid,door_ppl1_ppl1,binomial,9,0.7777777777777778
+butyric acid,door_ppl1_ppl1,model_known,9,0.8888888888888888
+butyric acid,door_ppl1_ppl1,model_unknown,9,0.4444444444444444
+butyric acid,door_y1pedc_all,binomial,9,1.0
+butyric acid,door_y1pedc_all,model_known,9,1.0
+butyric acid,door_y1pedc_all,model_unknown,9,1.0
+butyric acid,door_y1pedc_y1pedc,binomial,9,1.0
+butyric acid,door_y1pedc_y1pedc,model_known,9,1.0
+butyric acid,door_y1pedc_y1pedc,model_unknown,9,1.0
+cadaverine,door_any_all,binomial,9,1.0
+cadaverine,door_any_all,model_known,9,1.0
+cadaverine,door_any_all,model_unknown,9,0.7777777777777778
+cadaverine,door_ppl1_all,binomial,9,1.0
+cadaverine,door_ppl1_all,model_known,9,1.0
+cadaverine,door_ppl1_all,model_unknown,9,0.6666666666666666
+cadaverine,door_ppl1_ppl1,binomial,9,1.0
+cadaverine,door_ppl1_ppl1,model_known,9,1.0
+cadaverine,door_ppl1_ppl1,model_unknown,9,0.6666666666666666
+cadaverine,door_y1pedc_all,binomial,9,1.0
+cadaverine,door_y1pedc_all,model_known,9,1.0
+cadaverine,door_y1pedc_all,model_unknown,9,1.0
+cadaverine,door_y1pedc_y1pedc,binomial,9,1.0
+cadaverine,door_y1pedc_y1pedc,model_known,9,1.0
+cadaverine,door_y1pedc_y1pedc,model_unknown,9,1.0
+cyclohexanone,door_any_all,binomial,9,1.0
+cyclohexanone,door_any_all,model_known,9,1.0
+cyclohexanone,door_any_all,model_unknown,9,0.7777777777777778
+cyclohexanone,door_ppl1_all,binomial,9,0.8888888888888888
+cyclohexanone,door_ppl1_all,model_known,9,1.0
+cyclohexanone,door_ppl1_all,model_unknown,9,0.8888888888888888
+cyclohexanone,door_ppl1_ppl1,binomial,9,0.8888888888888888
+cyclohexanone,door_ppl1_ppl1,model_known,9,1.0
+cyclohexanone,door_ppl1_ppl1,model_unknown,9,0.8888888888888888
+cyclohexanone,door_y1pedc_all,binomial,9,1.0
+cyclohexanone,door_y1pedc_all,model_known,9,1.0
+cyclohexanone,door_y1pedc_all,model_unknown,9,1.0
+cyclohexanone,door_y1pedc_y1pedc,binomial,9,1.0
+cyclohexanone,door_y1pedc_y1pedc,model_known,9,1.0
+cyclohexanone,door_y1pedc_y1pedc,model_unknown,9,1.0
+ethyl acetate,door_any_all,binomial,9,0.5555555555555556
+ethyl acetate,door_any_all,model_known,9,0.7777777777777778
+ethyl acetate,door_any_all,model_unknown,9,0.3333333333333333
+ethyl acetate,door_ppl1_all,binomial,9,0.4444444444444444
+ethyl acetate,door_ppl1_all,model_known,9,0.8888888888888888
+ethyl acetate,door_ppl1_all,model_unknown,9,0.3333333333333333
+ethyl acetate,door_ppl1_ppl1,binomial,9,0.4444444444444444
+ethyl acetate,door_ppl1_ppl1,model_known,9,0.8888888888888888
+ethyl acetate,door_ppl1_ppl1,model_unknown,9,0.3333333333333333
+ethyl acetate,door_y1pedc_all,binomial,9,1.0
+ethyl acetate,door_y1pedc_all,model_known,9,1.0
+ethyl acetate,door_y1pedc_all,model_unknown,9,1.0
+ethyl acetate,door_y1pedc_y1pedc,binomial,9,1.0
+ethyl acetate,door_y1pedc_y1pedc,model_known,9,1.0
+ethyl acetate,door_y1pedc_y1pedc,model_unknown,9,1.0
+ethyl butyrate,door_any_all,binomial,9,0.7777777777777778
+ethyl butyrate,door_any_all,model_known,9,0.7777777777777778
+ethyl butyrate,door_any_all,model_unknown,9,0.4444444444444444
+ethyl butyrate,door_ppl1_all,binomial,9,0.7777777777777778
+ethyl butyrate,door_ppl1_all,model_known,9,0.7777777777777778
+ethyl butyrate,door_ppl1_all,model_unknown,9,0.5555555555555556
+ethyl butyrate,door_ppl1_ppl1,binomial,9,0.7777777777777778
+ethyl butyrate,door_ppl1_ppl1,model_known,9,0.8888888888888888
+ethyl butyrate,door_ppl1_ppl1,model_unknown,9,0.5555555555555556
+ethyl butyrate,door_y1pedc_all,binomial,9,1.0
+ethyl butyrate,door_y1pedc_all,model_known,9,1.0
+ethyl butyrate,door_y1pedc_all,model_unknown,9,1.0
+ethyl butyrate,door_y1pedc_y1pedc,binomial,9,1.0
+ethyl butyrate,door_y1pedc_y1pedc,model_known,9,1.0
+ethyl butyrate,door_y1pedc_y1pedc,model_unknown,9,1.0
+eugenol,door_any_all,binomial,9,0.7777777777777778
+eugenol,door_any_all,model_known,9,0.8888888888888888
+eugenol,door_any_all,model_unknown,9,0.7777777777777778
+eugenol,door_ppl1_all,binomial,9,1.0
+eugenol,door_ppl1_all,model_known,9,1.0
+eugenol,door_ppl1_all,model_unknown,9,1.0
+eugenol,door_ppl1_ppl1,binomial,9,1.0
+eugenol,door_ppl1_ppl1,model_known,9,1.0
+eugenol,door_ppl1_ppl1,model_unknown,9,1.0
+eugenol,door_y1pedc_all,binomial,9,1.0
+eugenol,door_y1pedc_all,model_known,9,1.0
+eugenol,door_y1pedc_all,model_unknown,9,1.0
+eugenol,door_y1pedc_y1pedc,binomial,9,1.0
+eugenol,door_y1pedc_y1pedc,model_known,9,1.0
+eugenol,door_y1pedc_y1pedc,model_unknown,9,1.0
+geraniol,door_any_all,binomial,9,0.8888888888888888
+geraniol,door_any_all,model_known,9,0.8888888888888888
+geraniol,door_any_all,model_unknown,9,0.7777777777777778
+geraniol,door_ppl1_all,binomial,9,0.5555555555555556
+geraniol,door_ppl1_all,model_known,9,0.8888888888888888
+geraniol,door_ppl1_all,model_unknown,9,0.3333333333333333
+geraniol,door_ppl1_ppl1,binomial,9,0.6666666666666666
+geraniol,door_ppl1_ppl1,model_known,9,0.8888888888888888
+geraniol,door_ppl1_ppl1,model_unknown,9,0.4444444444444444
+geraniol,door_y1pedc_all,binomial,9,1.0
+geraniol,door_y1pedc_all,model_known,9,1.0
+geraniol,door_y1pedc_all,model_unknown,9,1.0
+geraniol,door_y1pedc_y1pedc,binomial,9,1.0
+geraniol,door_y1pedc_y1pedc,model_known,9,1.0
+geraniol,door_y1pedc_y1pedc,model_unknown,9,1.0
+geranyl acetate,door_any_all,binomial,9,1.0
+geranyl acetate,door_any_all,model_known,9,1.0
+geranyl acetate,door_any_all,model_unknown,9,0.6666666666666666
+geranyl acetate,door_ppl1_all,binomial,9,0.8888888888888888
+geranyl acetate,door_ppl1_all,model_known,9,1.0
+geranyl acetate,door_ppl1_all,model_unknown,9,0.7777777777777778
+geranyl acetate,door_ppl1_ppl1,binomial,9,0.8888888888888888
+geranyl acetate,door_ppl1_ppl1,model_known,9,1.0
+geranyl acetate,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+geranyl acetate,door_y1pedc_all,binomial,9,1.0
+geranyl acetate,door_y1pedc_all,model_known,9,1.0
+geranyl acetate,door_y1pedc_all,model_unknown,9,1.0
+geranyl acetate,door_y1pedc_y1pedc,binomial,9,1.0
+geranyl acetate,door_y1pedc_y1pedc,model_known,9,1.0
+geranyl acetate,door_y1pedc_y1pedc,model_unknown,9,1.0
+isopentyl acetate,door_any_all,binomial,9,0.7777777777777778
+isopentyl acetate,door_any_all,model_known,9,0.8888888888888888
+isopentyl acetate,door_any_all,model_unknown,9,0.6666666666666666
+isopentyl acetate,door_ppl1_all,binomial,9,0.7777777777777778
+isopentyl acetate,door_ppl1_all,model_known,9,0.8888888888888888
+isopentyl acetate,door_ppl1_all,model_unknown,9,0.6666666666666666
+isopentyl acetate,door_ppl1_ppl1,binomial,9,0.7777777777777778
+isopentyl acetate,door_ppl1_ppl1,model_known,9,0.8888888888888888
+isopentyl acetate,door_ppl1_ppl1,model_unknown,9,0.6666666666666666
+isopentyl acetate,door_y1pedc_all,binomial,9,1.0
+isopentyl acetate,door_y1pedc_all,model_known,9,1.0
+isopentyl acetate,door_y1pedc_all,model_unknown,9,1.0
+isopentyl acetate,door_y1pedc_y1pedc,binomial,9,1.0
+isopentyl acetate,door_y1pedc_y1pedc,model_known,9,1.0
+isopentyl acetate,door_y1pedc_y1pedc,model_unknown,9,1.0
+methyl salicylate,door_any_all,binomial,9,0.8888888888888888
+methyl salicylate,door_any_all,model_known,9,1.0
+methyl salicylate,door_any_all,model_unknown,9,0.7777777777777778
+methyl salicylate,door_ppl1_all,binomial,9,0.7777777777777778
+methyl salicylate,door_ppl1_all,model_known,9,1.0
+methyl salicylate,door_ppl1_all,model_unknown,9,0.7777777777777778
+methyl salicylate,door_ppl1_ppl1,binomial,9,0.8888888888888888
+methyl salicylate,door_ppl1_ppl1,model_known,9,1.0
+methyl salicylate,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+methyl salicylate,door_y1pedc_all,binomial,9,1.0
+methyl salicylate,door_y1pedc_all,model_known,9,1.0
+methyl salicylate,door_y1pedc_all,model_unknown,9,1.0
+methyl salicylate,door_y1pedc_y1pedc,binomial,9,1.0
+methyl salicylate,door_y1pedc_y1pedc,model_known,9,1.0
+methyl salicylate,door_y1pedc_y1pedc,model_unknown,9,1.0
+pentyl acetate,door_any_all,binomial,9,0.6666666666666666
+pentyl acetate,door_any_all,model_known,9,0.7777777777777778
+pentyl acetate,door_any_all,model_unknown,9,0.5555555555555556
+pentyl acetate,door_ppl1_all,binomial,9,0.6666666666666666
+pentyl acetate,door_ppl1_all,model_known,9,0.8888888888888888
+pentyl acetate,door_ppl1_all,model_unknown,9,0.6666666666666666
+pentyl acetate,door_ppl1_ppl1,binomial,9,0.7777777777777778
+pentyl acetate,door_ppl1_ppl1,model_known,9,0.8888888888888888
+pentyl acetate,door_ppl1_ppl1,model_unknown,9,0.6666666666666666
+pentyl acetate,door_y1pedc_all,binomial,9,1.0
+pentyl acetate,door_y1pedc_all,model_known,9,1.0
+pentyl acetate,door_y1pedc_all,model_unknown,9,1.0
+pentyl acetate,door_y1pedc_y1pedc,binomial,9,1.0
+pentyl acetate,door_y1pedc_y1pedc,model_known,9,1.0
+pentyl acetate,door_y1pedc_y1pedc,model_unknown,9,1.0
+phenethyl alcohol,door_any_all,binomial,9,0.7777777777777778
+phenethyl alcohol,door_any_all,model_known,9,0.8888888888888888
+phenethyl alcohol,door_any_all,model_unknown,9,0.6666666666666666
+phenethyl alcohol,door_ppl1_all,binomial,9,1.0
+phenethyl alcohol,door_ppl1_all,model_known,9,1.0
+phenethyl alcohol,door_ppl1_all,model_unknown,9,0.6666666666666666
+phenethyl alcohol,door_ppl1_ppl1,binomial,9,1.0
+phenethyl alcohol,door_ppl1_ppl1,model_known,9,1.0
+phenethyl alcohol,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+phenethyl alcohol,door_y1pedc_all,binomial,9,1.0
+phenethyl alcohol,door_y1pedc_all,model_known,9,1.0
+phenethyl alcohol,door_y1pedc_all,model_unknown,9,1.0
+phenethyl alcohol,door_y1pedc_y1pedc,binomial,9,1.0
+phenethyl alcohol,door_y1pedc_y1pedc,model_known,9,1.0
+phenethyl alcohol,door_y1pedc_y1pedc,model_unknown,9,1.0
+phenylacetaldehyde,door_any_all,binomial,9,0.8888888888888888
+phenylacetaldehyde,door_any_all,model_known,9,1.0
+phenylacetaldehyde,door_any_all,model_unknown,9,0.8888888888888888
+phenylacetaldehyde,door_ppl1_all,binomial,9,1.0
+phenylacetaldehyde,door_ppl1_all,model_known,9,1.0
+phenylacetaldehyde,door_ppl1_all,model_unknown,9,0.7777777777777778
+phenylacetaldehyde,door_ppl1_ppl1,binomial,9,1.0
+phenylacetaldehyde,door_ppl1_ppl1,model_known,9,1.0
+phenylacetaldehyde,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+phenylacetaldehyde,door_y1pedc_all,binomial,9,1.0
+phenylacetaldehyde,door_y1pedc_all,model_known,9,1.0
+phenylacetaldehyde,door_y1pedc_all,model_unknown,9,1.0
+phenylacetaldehyde,door_y1pedc_y1pedc,binomial,9,1.0
+phenylacetaldehyde,door_y1pedc_y1pedc,model_known,9,1.0
+phenylacetaldehyde,door_y1pedc_y1pedc,model_unknown,9,1.0
+propanal,door_any_all,binomial,9,1.0
+propanal,door_any_all,model_known,9,1.0
+propanal,door_any_all,model_unknown,9,0.6666666666666666
+propanal,door_ppl1_all,binomial,9,1.0
+propanal,door_ppl1_all,model_known,9,1.0
+propanal,door_ppl1_all,model_unknown,9,0.8888888888888888
+propanal,door_ppl1_ppl1,binomial,9,1.0
+propanal,door_ppl1_ppl1,model_known,9,1.0
+propanal,door_ppl1_ppl1,model_unknown,9,0.8888888888888888
+propanal,door_y1pedc_all,binomial,9,1.0
+propanal,door_y1pedc_all,model_known,9,1.0
+propanal,door_y1pedc_all,model_unknown,9,1.0
+propanal,door_y1pedc_y1pedc,binomial,9,1.0
+propanal,door_y1pedc_y1pedc,model_known,9,1.0
+propanal,door_y1pedc_y1pedc,model_unknown,9,1.0
+propanoic acid,door_any_all,binomial,9,0.8888888888888888
+propanoic acid,door_any_all,model_known,9,0.7777777777777778
+propanoic acid,door_any_all,model_unknown,9,0.6666666666666666
+propanoic acid,door_ppl1_all,binomial,9,0.8888888888888888
+propanoic acid,door_ppl1_all,model_known,9,1.0
+propanoic acid,door_ppl1_all,model_unknown,9,0.7777777777777778
+propanoic acid,door_ppl1_ppl1,binomial,9,1.0
+propanoic acid,door_ppl1_ppl1,model_known,9,1.0
+propanoic acid,door_ppl1_ppl1,model_unknown,9,0.7777777777777778
+propanoic acid,door_y1pedc_all,binomial,9,1.0
+propanoic acid,door_y1pedc_all,model_known,9,1.0
+propanoic acid,door_y1pedc_all,model_unknown,9,1.0
+propanoic acid,door_y1pedc_y1pedc,binomial,9,1.0
+propanoic acid,door_y1pedc_y1pedc,model_known,9,1.0
+propanoic acid,door_y1pedc_y1pedc,model_unknown,9,1.0
+putrescine,door_any_all,binomial,9,0.8888888888888888
+putrescine,door_any_all,model_known,9,0.7777777777777778
+putrescine,door_any_all,model_unknown,9,0.5555555555555556
+putrescine,door_ppl1_all,binomial,9,0.8888888888888888
+putrescine,door_ppl1_all,model_known,9,0.8888888888888888
+putrescine,door_ppl1_all,model_unknown,9,0.5555555555555556
+putrescine,door_ppl1_ppl1,binomial,9,0.8888888888888888
+putrescine,door_ppl1_ppl1,model_known,9,0.8888888888888888
+putrescine,door_ppl1_ppl1,model_unknown,9,0.5555555555555556
+putrescine,door_y1pedc_all,binomial,9,1.0
+putrescine,door_y1pedc_all,model_known,9,1.0
+putrescine,door_y1pedc_all,model_unknown,9,1.0
+putrescine,door_y1pedc_y1pedc,binomial,9,1.0
+putrescine,door_y1pedc_y1pedc,model_known,9,1.0
+putrescine,door_y1pedc_y1pedc,model_unknown,9,1.0

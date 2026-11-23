@@ -1,0 +1,500 @@
+odor_a,odor_b,overlap
+benzaldehyde,3-octanol,0.056818181818181816
+benzaldehyde,4-methylcyclohexanol,0.48863636363636365
+benzaldehyde,ethyl acetate,0.011363636363636364
+benzaldehyde,"2,3-butanedione",0.045454545454545456
+benzaldehyde,butyric acid,0.10227272727272728
+benzaldehyde,propanoic acid,0.06818181818181818
+benzaldehyde,putrescine,0.011363636363636364
+benzaldehyde,pentyl acetate,0.10227272727272728
+benzaldehyde,acetic acid,0.07954545454545454
+benzaldehyde,phenethyl alcohol,0.5227272727272727
+benzaldehyde,"2,3-butanediol",0.10227272727272728
+benzaldehyde,ammonium hydroxide,0.03409090909090909
+benzaldehyde,butanal,0.13636363636363635
+benzaldehyde,2-heptanone,0.20454545454545456
+benzaldehyde,phenylacetaldehyde,0.4659090909090909
+benzaldehyde,E2-hexenal,0.4318181818181818
+benzaldehyde,isopentyl acetate,0.125
+benzaldehyde,acetone,0.10227272727272728
+benzaldehyde,geranyl acetate,0.022727272727272728
+benzaldehyde,cyclohexanone,0.20454545454545456
+benzaldehyde,ethyl butyrate,0.056818181818181816
+benzaldehyde,1-octen-3-ol,0.09090909090909091
+benzaldehyde,2-butanone,0.06818181818181818
+benzaldehyde,propanal,0.07954545454545454
+benzaldehyde,methyl salicylate,0.10227272727272728
+benzaldehyde,2-methylphenol,0.03409090909090909
+benzaldehyde,cadaverine,0.011363636363636364
+benzaldehyde,1-butanol,0.4431818181818182
+benzaldehyde,eugenol,0.045454545454545456
+benzaldehyde,1-hexanol,0.36363636363636365
+benzaldehyde,geraniol,0.125
+3-octanol,4-methylcyclohexanol,0.14772727272727273
+3-octanol,ethyl acetate,0.011363636363636364
+3-octanol,"2,3-butanedione",0.0
+3-octanol,butyric acid,0.20454545454545456
+3-octanol,propanoic acid,0.06818181818181818
+3-octanol,putrescine,0.0
+3-octanol,pentyl acetate,0.3181818181818182
+3-octanol,acetic acid,0.022727272727272728
+3-octanol,phenethyl alcohol,0.10227272727272728
+3-octanol,"2,3-butanediol",0.03409090909090909
+3-octanol,ammonium hydroxide,0.045454545454545456
+3-octanol,butanal,0.09090909090909091
+3-octanol,2-heptanone,0.4431818181818182
+3-octanol,phenylacetaldehyde,0.06818181818181818
+3-octanol,E2-hexenal,0.125
+3-octanol,isopentyl acetate,0.2727272727272727
+3-octanol,acetone,0.07954545454545454
+3-octanol,geranyl acetate,0.125
+3-octanol,cyclohexanone,0.06818181818181818
+3-octanol,ethyl butyrate,0.045454545454545456
+3-octanol,1-octen-3-ol,0.5681818181818182
+3-octanol,2-butanone,0.022727272727272728
+3-octanol,propanal,0.19318181818181818
+3-octanol,methyl salicylate,0.13636363636363635
+3-octanol,2-methylphenol,0.011363636363636364
+3-octanol,cadaverine,0.0
+3-octanol,1-butanol,0.07954545454545454
+3-octanol,eugenol,0.10227272727272728
+3-octanol,1-hexanol,0.26136363636363635
+3-octanol,geraniol,0.36363636363636365
+4-methylcyclohexanol,ethyl acetate,0.0
+4-methylcyclohexanol,"2,3-butanedione",0.022727272727272728
+4-methylcyclohexanol,butyric acid,0.20454545454545456
+4-methylcyclohexanol,propanoic acid,0.1590909090909091
+4-methylcyclohexanol,putrescine,0.03409090909090909
+4-methylcyclohexanol,pentyl acetate,0.056818181818181816
+4-methylcyclohexanol,acetic acid,0.10227272727272728
+4-methylcyclohexanol,phenethyl alcohol,0.75
+4-methylcyclohexanol,"2,3-butanediol",0.125
+4-methylcyclohexanol,ammonium hydroxide,0.03409090909090909
+4-methylcyclohexanol,butanal,0.23863636363636365
+4-methylcyclohexanol,2-heptanone,0.18181818181818182
+4-methylcyclohexanol,phenylacetaldehyde,0.5113636363636364
+4-methylcyclohexanol,E2-hexenal,0.18181818181818182
+4-methylcyclohexanol,isopentyl acetate,0.056818181818181816
+4-methylcyclohexanol,acetone,0.23863636363636365
+4-methylcyclohexanol,geranyl acetate,0.11363636363636363
+4-methylcyclohexanol,cyclohexanone,0.22727272727272727
+4-methylcyclohexanol,ethyl butyrate,0.011363636363636364
+4-methylcyclohexanol,1-octen-3-ol,0.056818181818181816
+4-methylcyclohexanol,2-butanone,0.06818181818181818
+4-methylcyclohexanol,propanal,0.2727272727272727
+4-methylcyclohexanol,methyl salicylate,0.1590909090909091
+4-methylcyclohexanol,2-methylphenol,0.045454545454545456
+4-methylcyclohexanol,cadaverine,0.0
+4-methylcyclohexanol,1-butanol,0.45454545454545453
+4-methylcyclohexanol,eugenol,0.22727272727272727
+4-methylcyclohexanol,1-hexanol,0.3522727272727273
+4-methylcyclohexanol,geraniol,0.32954545454545453
+ethyl acetate,"2,3-butanedione",0.18181818181818182
+ethyl acetate,butyric acid,0.022727272727272728
+ethyl acetate,propanoic acid,0.045454545454545456
+ethyl acetate,putrescine,0.125
+ethyl acetate,pentyl acetate,0.13636363636363635
+ethyl acetate,acetic acid,0.03409090909090909
+ethyl acetate,phenethyl alcohol,0.0
+ethyl acetate,"2,3-butanediol",0.06818181818181818
+ethyl acetate,ammonium hydroxide,0.17045454545454544
+ethyl acetate,butanal,0.045454545454545456
+ethyl acetate,2-heptanone,0.09090909090909091
+ethyl acetate,phenylacetaldehyde,0.0
+ethyl acetate,E2-hexenal,0.045454545454545456
+ethyl acetate,isopentyl acetate,0.10227272727272728
+ethyl acetate,acetone,0.19318181818181818
+ethyl acetate,geranyl acetate,0.0
+ethyl acetate,cyclohexanone,0.06818181818181818
+ethyl acetate,ethyl butyrate,0.3409090909090909
+ethyl acetate,1-octen-3-ol,0.022727272727272728
+ethyl acetate,2-butanone,0.32954545454545453
+ethyl acetate,propanal,0.2159090909090909
+ethyl acetate,methyl salicylate,0.011363636363636364
+ethyl acetate,2-methylphenol,0.06818181818181818
+ethyl acetate,cadaverine,0.011363636363636364
+ethyl acetate,1-butanol,0.10227272727272728
+ethyl acetate,eugenol,0.06818181818181818
+ethyl acetate,1-hexanol,0.022727272727272728
+ethyl acetate,geraniol,0.0
+"2,3-butanedione",butyric acid,0.11363636363636363
+"2,3-butanedione",propanoic acid,0.3409090909090909
+"2,3-butanedione",putrescine,0.3068181818181818
+"2,3-butanedione",pentyl acetate,0.056818181818181816
+"2,3-butanedione",acetic acid,0.3977272727272727
+"2,3-butanedione",phenethyl alcohol,0.045454545454545456
+"2,3-butanedione","2,3-butanediol",0.3977272727272727
+"2,3-butanedione",ammonium hydroxide,0.13636363636363635
+"2,3-butanedione",butanal,0.22727272727272727
+"2,3-butanedione",2-heptanone,0.03409090909090909
+"2,3-butanedione",phenylacetaldehyde,0.03409090909090909
+"2,3-butanedione",E2-hexenal,0.09090909090909091
+"2,3-butanedione",isopentyl acetate,0.011363636363636364
+"2,3-butanedione",acetone,0.1590909090909091
+"2,3-butanedione",geranyl acetate,0.0
+"2,3-butanedione",cyclohexanone,0.045454545454545456
+"2,3-butanedione",ethyl butyrate,0.1590909090909091
+"2,3-butanedione",1-octen-3-ol,0.0
+"2,3-butanedione",2-butanone,0.29545454545454547
+"2,3-butanedione",propanal,0.125
+"2,3-butanedione",methyl salicylate,0.0
+"2,3-butanedione",2-methylphenol,0.03409090909090909
+"2,3-butanedione",cadaverine,0.23863636363636365
+"2,3-butanedione",1-butanol,0.056818181818181816
+"2,3-butanedione",eugenol,0.022727272727272728
+"2,3-butanedione",1-hexanol,0.045454545454545456
+"2,3-butanedione",geraniol,0.0
+butyric acid,propanoic acid,0.5
+butyric acid,putrescine,0.1590909090909091
+butyric acid,pentyl acetate,0.10227272727272728
+butyric acid,acetic acid,0.42045454545454547
+butyric acid,phenethyl alcohol,0.25
+butyric acid,"2,3-butanediol",0.2727272727272727
+butyric acid,ammonium hydroxide,0.17045454545454544
+butyric acid,butanal,0.5113636363636364
+butyric acid,2-heptanone,0.07954545454545454
+butyric acid,phenylacetaldehyde,0.17045454545454544
+butyric acid,E2-hexenal,0.07954545454545454
+butyric acid,isopentyl acetate,0.125
+butyric acid,acetone,0.10227272727272728
+butyric acid,geranyl acetate,0.125
+butyric acid,cyclohexanone,0.09090909090909091
+butyric acid,ethyl butyrate,0.03409090909090909
+butyric acid,1-octen-3-ol,0.11363636363636363
+butyric acid,2-butanone,0.022727272727272728
+butyric acid,propanal,0.125
+butyric acid,methyl salicylate,0.17045454545454544
+butyric acid,2-methylphenol,0.0
+butyric acid,cadaverine,0.32954545454545453
+butyric acid,1-butanol,0.1590909090909091
+butyric acid,eugenol,0.13636363636363635
+butyric acid,1-hexanol,0.13636363636363635
+butyric acid,geraniol,0.26136363636363635
+propanoic acid,putrescine,0.3522727272727273
+propanoic acid,pentyl acetate,0.056818181818181816
+propanoic acid,acetic acid,0.7954545454545454
+propanoic acid,phenethyl alcohol,0.17045454545454544
+propanoic acid,"2,3-butanediol",0.18181818181818182
+propanoic acid,ammonium hydroxide,0.125
+propanoic acid,butanal,0.4431818181818182
+propanoic acid,2-heptanone,0.03409090909090909
+propanoic acid,phenylacetaldehyde,0.11363636363636363
+propanoic acid,E2-hexenal,0.056818181818181816
+propanoic acid,isopentyl acetate,0.022727272727272728
+propanoic acid,acetone,0.125
+propanoic acid,geranyl acetate,0.10227272727272728
+propanoic acid,cyclohexanone,0.07954545454545454
+propanoic acid,ethyl butyrate,0.0
+propanoic acid,1-octen-3-ol,0.0
+propanoic acid,2-butanone,0.03409090909090909
+propanoic acid,propanal,0.125
+propanoic acid,methyl salicylate,0.13636363636363635
+propanoic acid,2-methylphenol,0.011363636363636364
+propanoic acid,cadaverine,0.4318181818181818
+propanoic acid,1-butanol,0.056818181818181816
+propanoic acid,eugenol,0.11363636363636363
+propanoic acid,1-hexanol,0.03409090909090909
+propanoic acid,geraniol,0.2159090909090909
+putrescine,pentyl acetate,0.09090909090909091
+putrescine,acetic acid,0.32954545454545453
+putrescine,phenethyl alcohol,0.056818181818181816
+putrescine,"2,3-butanediol",0.10227272727272728
+putrescine,ammonium hydroxide,0.125
+putrescine,butanal,0.2159090909090909
+putrescine,2-heptanone,0.011363636363636364
+putrescine,phenylacetaldehyde,0.07954545454545454
+putrescine,E2-hexenal,0.0
+putrescine,isopentyl acetate,0.022727272727272728
+putrescine,acetone,0.10227272727272728
+putrescine,geranyl acetate,0.022727272727272728
+putrescine,cyclohexanone,0.022727272727272728
+putrescine,ethyl butyrate,0.056818181818181816
+putrescine,1-octen-3-ol,0.0
+putrescine,2-butanone,0.03409090909090909
+putrescine,propanal,0.11363636363636363
+putrescine,methyl salicylate,0.022727272727272728
+putrescine,2-methylphenol,0.045454545454545456
+putrescine,cadaverine,0.5340909090909091
+putrescine,1-butanol,0.022727272727272728
+putrescine,eugenol,0.011363636363636364
+putrescine,1-hexanol,0.0
+putrescine,geraniol,0.011363636363636364
+pentyl acetate,acetic acid,0.056818181818181816
+pentyl acetate,phenethyl alcohol,0.09090909090909091
+pentyl acetate,"2,3-butanediol",0.09090909090909091
+pentyl acetate,ammonium hydroxide,0.09090909090909091
+pentyl acetate,butanal,0.09090909090909091
+pentyl acetate,2-heptanone,0.3977272727272727
+pentyl acetate,phenylacetaldehyde,0.11363636363636363
+pentyl acetate,E2-hexenal,0.056818181818181816
+pentyl acetate,isopentyl acetate,0.32954545454545453
+pentyl acetate,acetone,0.011363636363636364
+pentyl acetate,geranyl acetate,0.056818181818181816
+pentyl acetate,cyclohexanone,0.0
+pentyl acetate,ethyl butyrate,0.1590909090909091
+pentyl acetate,1-octen-3-ol,0.2840909090909091
+pentyl acetate,2-butanone,0.022727272727272728
+pentyl acetate,propanal,0.03409090909090909
+pentyl acetate,methyl salicylate,0.03409090909090909
+pentyl acetate,2-methylphenol,0.03409090909090909
+pentyl acetate,cadaverine,0.045454545454545456
+pentyl acetate,1-butanol,0.1590909090909091
+pentyl acetate,eugenol,0.022727272727272728
+pentyl acetate,1-hexanol,0.2159090909090909
+pentyl acetate,geraniol,0.07954545454545454
+acetic acid,phenethyl alcohol,0.13636363636363635
+acetic acid,"2,3-butanediol",0.25
+acetic acid,ammonium hydroxide,0.13636363636363635
+acetic acid,butanal,0.4659090909090909
+acetic acid,2-heptanone,0.03409090909090909
+acetic acid,phenylacetaldehyde,0.125
+acetic acid,E2-hexenal,0.045454545454545456
+acetic acid,isopentyl acetate,0.011363636363636364
+acetic acid,acetone,0.07954545454545454
+acetic acid,geranyl acetate,0.056818181818181816
+acetic acid,cyclohexanone,0.06818181818181818
+acetic acid,ethyl butyrate,0.0
+acetic acid,1-octen-3-ol,0.011363636363636364
+acetic acid,2-butanone,0.011363636363636364
+acetic acid,propanal,0.045454545454545456
+acetic acid,methyl salicylate,0.056818181818181816
+acetic acid,2-methylphenol,0.022727272727272728
+acetic acid,cadaverine,0.4431818181818182
+acetic acid,1-butanol,0.056818181818181816
+acetic acid,eugenol,0.07954545454545454
+acetic acid,1-hexanol,0.045454545454545456
+acetic acid,geraniol,0.10227272727272728
+phenethyl alcohol,"2,3-butanediol",0.13636363636363635
+phenethyl alcohol,ammonium hydroxide,0.022727272727272728
+phenethyl alcohol,butanal,0.2840909090909091
+phenethyl alcohol,2-heptanone,0.18181818181818182
+phenethyl alcohol,phenylacetaldehyde,0.5795454545454546
+phenethyl alcohol,E2-hexenal,0.17045454545454544
+phenethyl alcohol,isopentyl acetate,0.056818181818181816
+phenethyl alcohol,acetone,0.2159090909090909
+phenethyl alcohol,geranyl acetate,0.09090909090909091
+phenethyl alcohol,cyclohexanone,0.20454545454545456
+phenethyl alcohol,ethyl butyrate,0.045454545454545456
+phenethyl alcohol,1-octen-3-ol,0.07954545454545454
+phenethyl alcohol,2-butanone,0.06818181818181818
+phenethyl alcohol,propanal,0.20454545454545456
+phenethyl alcohol,methyl salicylate,0.11363636363636363
+phenethyl alcohol,2-methylphenol,0.056818181818181816
+phenethyl alcohol,cadaverine,0.045454545454545456
+phenethyl alcohol,1-butanol,0.36363636363636365
+phenethyl alcohol,eugenol,0.1590909090909091
+phenethyl alcohol,1-hexanol,0.3522727272727273
+phenethyl alcohol,geraniol,0.29545454545454547
+"2,3-butanediol",ammonium hydroxide,0.18181818181818182
+"2,3-butanediol",butanal,0.3522727272727273
+"2,3-butanediol",2-heptanone,0.07954545454545454
+"2,3-butanediol",phenylacetaldehyde,0.09090909090909091
+"2,3-butanediol",E2-hexenal,0.07954545454545454
+"2,3-butanediol",isopentyl acetate,0.11363636363636363
+"2,3-butanediol",acetone,0.09090909090909091
+"2,3-butanediol",geranyl acetate,0.022727272727272728
+"2,3-butanediol",cyclohexanone,0.03409090909090909
+"2,3-butanediol",ethyl butyrate,0.19318181818181818
+"2,3-butanediol",1-octen-3-ol,0.022727272727272728
+"2,3-butanediol",2-butanone,0.07954545454545454
+"2,3-butanediol",propanal,0.07954545454545454
+"2,3-butanediol",methyl salicylate,0.045454545454545456
+"2,3-butanediol",2-methylphenol,0.022727272727272728
+"2,3-butanediol",cadaverine,0.10227272727272728
+"2,3-butanediol",1-butanol,0.18181818181818182
+"2,3-butanediol",eugenol,0.056818181818181816
+"2,3-butanediol",1-hexanol,0.09090909090909091
+"2,3-butanediol",geraniol,0.03409090909090909
+ammonium hydroxide,butanal,0.10227272727272728
+ammonium hydroxide,2-heptanone,0.0
+ammonium hydroxide,phenylacetaldehyde,0.03409090909090909
+ammonium hydroxide,E2-hexenal,0.022727272727272728
+ammonium hydroxide,isopentyl acetate,0.32954545454545453
+ammonium hydroxide,acetone,0.03409090909090909
+ammonium hydroxide,geranyl acetate,0.0
+ammonium hydroxide,cyclohexanone,0.0
+ammonium hydroxide,ethyl butyrate,0.17045454545454544
+ammonium hydroxide,1-octen-3-ol,0.06818181818181818
+ammonium hydroxide,2-butanone,0.056818181818181816
+ammonium hydroxide,propanal,0.06818181818181818
+ammonium hydroxide,methyl salicylate,0.022727272727272728
+ammonium hydroxide,2-methylphenol,0.011363636363636364
+ammonium hydroxide,cadaverine,0.045454545454545456
+ammonium hydroxide,1-butanol,0.25
+ammonium hydroxide,eugenol,0.011363636363636364
+ammonium hydroxide,1-hexanol,0.056818181818181816
+ammonium hydroxide,geraniol,0.0
+butanal,2-heptanone,0.056818181818181816
+butanal,phenylacetaldehyde,0.22727272727272727
+butanal,E2-hexenal,0.11363636363636363
+butanal,isopentyl acetate,0.056818181818181816
+butanal,acetone,0.19318181818181818
+butanal,geranyl acetate,0.14772727272727273
+butanal,cyclohexanone,0.09090909090909091
+butanal,ethyl butyrate,0.09090909090909091
+butanal,1-octen-3-ol,0.022727272727272728
+butanal,2-butanone,0.045454545454545456
+butanal,propanal,0.19318181818181818
+butanal,methyl salicylate,0.11363636363636363
+butanal,2-methylphenol,0.0
+butanal,cadaverine,0.29545454545454547
+butanal,1-butanol,0.125
+butanal,eugenol,0.125
+butanal,1-hexanol,0.06818181818181818
+butanal,geraniol,0.22727272727272727
+2-heptanone,phenylacetaldehyde,0.20454545454545456
+2-heptanone,E2-hexenal,0.17045454545454544
+2-heptanone,isopentyl acetate,0.3409090909090909
+2-heptanone,acetone,0.09090909090909091
+2-heptanone,geranyl acetate,0.056818181818181816
+2-heptanone,cyclohexanone,0.09090909090909091
+2-heptanone,ethyl butyrate,0.14772727272727273
+2-heptanone,1-octen-3-ol,0.38636363636363635
+2-heptanone,2-butanone,0.14772727272727273
+2-heptanone,propanal,0.14772727272727273
+2-heptanone,methyl salicylate,0.056818181818181816
+2-heptanone,2-methylphenol,0.022727272727272728
+2-heptanone,cadaverine,0.03409090909090909
+2-heptanone,1-butanol,0.23863636363636365
+2-heptanone,eugenol,0.03409090909090909
+2-heptanone,1-hexanol,0.4431818181818182
+2-heptanone,geraniol,0.125
+phenylacetaldehyde,E2-hexenal,0.13636363636363635
+phenylacetaldehyde,isopentyl acetate,0.09090909090909091
+phenylacetaldehyde,acetone,0.125
+phenylacetaldehyde,geranyl acetate,0.022727272727272728
+phenylacetaldehyde,cyclohexanone,0.125
+phenylacetaldehyde,ethyl butyrate,0.011363636363636364
+phenylacetaldehyde,1-octen-3-ol,0.09090909090909091
+phenylacetaldehyde,2-butanone,0.03409090909090909
+phenylacetaldehyde,propanal,0.09090909090909091
+phenylacetaldehyde,methyl salicylate,0.19318181818181818
+phenylacetaldehyde,2-methylphenol,0.03409090909090909
+phenylacetaldehyde,cadaverine,0.07954545454545454
+phenylacetaldehyde,1-butanol,0.3409090909090909
+phenylacetaldehyde,eugenol,0.10227272727272728
+phenylacetaldehyde,1-hexanol,0.3522727272727273
+phenylacetaldehyde,geraniol,0.10227272727272728
+E2-hexenal,isopentyl acetate,0.03409090909090909
+E2-hexenal,acetone,0.13636363636363635
+E2-hexenal,geranyl acetate,0.06818181818181818
+E2-hexenal,cyclohexanone,0.17045454545454544
+E2-hexenal,ethyl butyrate,0.06818181818181818
+E2-hexenal,1-octen-3-ol,0.1590909090909091
+E2-hexenal,2-butanone,0.18181818181818182
+E2-hexenal,propanal,0.2159090909090909
+E2-hexenal,methyl salicylate,0.07954545454545454
+E2-hexenal,2-methylphenol,0.03409090909090909
+E2-hexenal,cadaverine,0.0
+E2-hexenal,1-butanol,0.2840909090909091
+E2-hexenal,eugenol,0.022727272727272728
+E2-hexenal,1-hexanol,0.2727272727272727
+E2-hexenal,geraniol,0.11363636363636363
+isopentyl acetate,acetone,0.03409090909090909
+isopentyl acetate,geranyl acetate,0.03409090909090909
+isopentyl acetate,cyclohexanone,0.022727272727272728
+isopentyl acetate,ethyl butyrate,0.22727272727272727
+isopentyl acetate,1-octen-3-ol,0.22727272727272727
+isopentyl acetate,2-butanone,0.06818181818181818
+isopentyl acetate,propanal,0.07954545454545454
+isopentyl acetate,methyl salicylate,0.13636363636363635
+isopentyl acetate,2-methylphenol,0.022727272727272728
+isopentyl acetate,cadaverine,0.022727272727272728
+isopentyl acetate,1-butanol,0.3068181818181818
+isopentyl acetate,eugenol,0.022727272727272728
+isopentyl acetate,1-hexanol,0.18181818181818182
+isopentyl acetate,geraniol,0.045454545454545456
+acetone,geranyl acetate,0.10227272727272728
+acetone,cyclohexanone,0.13636363636363635
+acetone,ethyl butyrate,0.06818181818181818
+acetone,1-octen-3-ol,0.011363636363636364
+acetone,2-butanone,0.375
+acetone,propanal,0.4431818181818182
+acetone,methyl salicylate,0.11363636363636363
+acetone,2-methylphenol,0.11363636363636363
+acetone,cadaverine,0.03409090909090909
+acetone,1-butanol,0.125
+acetone,eugenol,0.13636363636363635
+acetone,1-hexanol,0.09090909090909091
+acetone,geraniol,0.22727272727272727
+geranyl acetate,cyclohexanone,0.056818181818181816
+geranyl acetate,ethyl butyrate,0.011363636363636364
+geranyl acetate,1-octen-3-ol,0.06818181818181818
+geranyl acetate,2-butanone,0.045454545454545456
+geranyl acetate,propanal,0.14772727272727273
+geranyl acetate,methyl salicylate,0.18181818181818182
+geranyl acetate,2-methylphenol,0.03409090909090909
+geranyl acetate,cadaverine,0.07954545454545454
+geranyl acetate,1-butanol,0.03409090909090909
+geranyl acetate,eugenol,0.14772727272727273
+geranyl acetate,1-hexanol,0.022727272727272728
+geranyl acetate,geraniol,0.25
+cyclohexanone,ethyl butyrate,0.03409090909090909
+cyclohexanone,1-octen-3-ol,0.056818181818181816
+cyclohexanone,2-butanone,0.10227272727272728
+cyclohexanone,propanal,0.18181818181818182
+cyclohexanone,methyl salicylate,0.09090909090909091
+cyclohexanone,2-methylphenol,0.11363636363636363
+cyclohexanone,cadaverine,0.056818181818181816
+cyclohexanone,1-butanol,0.14772727272727273
+cyclohexanone,eugenol,0.07954545454545454
+cyclohexanone,1-hexanol,0.19318181818181818
+cyclohexanone,geraniol,0.14772727272727273
+ethyl butyrate,1-octen-3-ol,0.045454545454545456
+ethyl butyrate,2-butanone,0.26136363636363635
+ethyl butyrate,propanal,0.23863636363636365
+ethyl butyrate,methyl salicylate,0.0
+ethyl butyrate,2-methylphenol,0.045454545454545456
+ethyl butyrate,cadaverine,0.011363636363636364
+ethyl butyrate,1-butanol,0.18181818181818182
+ethyl butyrate,eugenol,0.022727272727272728
+ethyl butyrate,1-hexanol,0.18181818181818182
+ethyl butyrate,geraniol,0.011363636363636364
+1-octen-3-ol,2-butanone,0.022727272727272728
+1-octen-3-ol,propanal,0.03409090909090909
+1-octen-3-ol,methyl salicylate,0.045454545454545456
+1-octen-3-ol,2-methylphenol,0.03409090909090909
+1-octen-3-ol,cadaverine,0.022727272727272728
+1-octen-3-ol,1-butanol,0.13636363636363635
+1-octen-3-ol,eugenol,0.022727272727272728
+1-octen-3-ol,1-hexanol,0.3977272727272727
+1-octen-3-ol,geraniol,0.125
+2-butanone,propanal,0.5
+2-butanone,methyl salicylate,0.011363636363636364
+2-butanone,2-methylphenol,0.09090909090909091
+2-butanone,cadaverine,0.011363636363636364
+2-butanone,1-butanol,0.14772727272727273
+2-butanone,eugenol,0.09090909090909091
+2-butanone,1-hexanol,0.11363636363636363
+2-butanone,geraniol,0.06818181818181818
+propanal,methyl salicylate,0.11363636363636363
+propanal,2-methylphenol,0.03409090909090909
+propanal,cadaverine,0.0
+propanal,1-butanol,0.125
+propanal,eugenol,0.1590909090909091
+propanal,1-hexanol,0.10227272727272728
+propanal,geraniol,0.38636363636363635
+methyl salicylate,2-methylphenol,0.06818181818181818
+methyl salicylate,cadaverine,0.03409090909090909
+methyl salicylate,1-butanol,0.03409090909090909
+methyl salicylate,eugenol,0.26136363636363635
+methyl salicylate,1-hexanol,0.045454545454545456
+methyl salicylate,geraniol,0.23863636363636365
+2-methylphenol,cadaverine,0.022727272727272728
+2-methylphenol,1-butanol,0.06818181818181818
+2-methylphenol,eugenol,0.5
+2-methylphenol,1-hexanol,0.056818181818181816
+2-methylphenol,geraniol,0.011363636363636364
+cadaverine,1-butanol,0.011363636363636364
+cadaverine,eugenol,0.011363636363636364
+cadaverine,1-hexanol,0.03409090909090909
+cadaverine,geraniol,0.03409090909090909
+1-butanol,eugenol,0.056818181818181816
+1-butanol,1-hexanol,0.45454545454545453
+1-butanol,geraniol,0.056818181818181816
+eugenol,1-hexanol,0.03409090909090909
+eugenol,geraniol,0.20454545454545456
+1-hexanol,geraniol,0.07954545454545454
+door_panel_mean,,0.1262142595307918
+random_glomerular_mean,,0.10298295454545454
+3-octanol,4-methylcyclohexanol,0.14772727272727273
