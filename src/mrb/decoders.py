@@ -1259,7 +1259,7 @@ def _continuous_loglik_channel(
     slope: float,
     dropout: float,
     cutoff: int | None = None,
-) -> tuple[float, np.ndarray, np.ndarray]:
+) -> tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Marginal log-likelihood and posterior hit moments on one channel.
 
     Biologically: under the background hypothesis each contact's hit count
@@ -1267,21 +1267,43 @@ def _continuous_loglik_channel(
     normal mixture integrating out the unknown naive count. ``cutoff`` fixes
     the highest hit count so two parameter values can be compared on the
     same truncated sum.
+
+    A missed contact (dropout) keeps its hit count but shows no shift, so
+    the visible shift is ``(1 - D) * h * slope``. The hit rate needs the
+    posterior moments of ``h``; the size mean, the step and the spread need
+    those of the visible count ``(1 - D) * h``.
+
+    Returns
+    -------
+    total, mean_h, mean_h2, mean_vis, mean_vis2
+        Log-likelihood; posterior E[h] and E[h^2] per contact; posterior
+        E[(1 - D) h] and E[((1 - D) h)^2] per contact.
     """
     rho = float(lam) * np.asarray(w, dtype=float)
     if cutoff is None:
         rho_max = float(np.max(rho)) if rho.size else 0.0
         cutoff = poisson_hmax(max(rho_max, 0.0), tol=_PRIOR_H_TOL)
     counts = np.arange(int(cutoff) + 1, dtype=float)
-    log_joint = _log_emit_continuous(y, counts, mu, tau, slope, dropout)
-    log_joint = log_joint + _log_poisson_grid(counts, rho)
-    total = float(np.sum(logsumexp(log_joint, axis=1)))
-    peak = np.max(log_joint, axis=1, keepdims=True)
-    gamma = np.exp(log_joint - peak)
-    gamma /= np.maximum(gamma.sum(axis=1, keepdims=True), 1e-300)
-    mean_h = gamma @ counts
-    mean_h2 = gamma @ (counts * counts)
-    return total, mean_h, mean_h2
+    log_prior = _log_poisson_grid(counts, rho)
+    means = float(mu) + counts * float(slope)
+    kept = _log_normal(y[:, None], means[None, :], tau)
+    d = float(dropout)
+    if d <= 0.0:
+        log_vis = kept + log_prior
+        log_joint = log_vis
+    elif d >= 1.0:
+        log_vis = np.full(kept.shape, -np.inf)
+        log_joint = _log_normal(y, mu, tau)[:, None] + log_prior
+    else:
+        log_vis = np.log1p(-d) + kept + log_prior
+        log_hid = np.log(d) + _log_normal(y, mu, tau)[:, None] + log_prior
+        log_joint = np.logaddexp(log_vis, log_hid)
+    row = logsumexp(log_joint, axis=1, keepdims=True)
+    total = float(np.sum(row))
+    gamma = np.exp(log_joint - row)
+    vis = np.exp(log_vis - row)
+    counts2 = counts * counts
+    return total, gamma @ counts, gamma @ counts2, vis @ counts, vis @ counts2
 
 
 def _labels_component_logs(
@@ -1398,7 +1420,13 @@ def _continuous_estep(
     dropout: float,
     cutoff: int | None = None,
 ) -> tuple[float, list[dict[str, float | np.ndarray]]]:
-    """Posterior hit counts and the marginal log-likelihood at these parameters."""
+    """Posterior hit counts and the marginal log-likelihood at these parameters.
+
+    ``s1``/``s2`` are the posterior moments of each contact's hit count
+    (used for the hit rate); ``e1``/``e2`` those of its visible count
+    ``(1 - D) h`` (used for the size mean, the step and the spread).
+    ``Syh`` pairs the observed log sizes with ``e1``.
+    """
     slope = float(np.log(r))
     total = 0.0
     packs: list[dict[str, float | np.ndarray]] = []
@@ -1406,7 +1434,7 @@ def _continuous_estep(
         m = int(ch["m"])
         y = np.asarray(ch["y"], dtype=float)
         w = np.asarray(ch["w"], dtype=float)
-        ll, mean_h, mean_h2 = _continuous_loglik_channel(
+        ll, mean_h, mean_h2, mean_vis, mean_vis2 = _continuous_loglik_channel(
             y,
             w,
             float(mu[m]),
@@ -1424,11 +1452,15 @@ def _continuous_estep(
                 "w": w,
                 "s1": mean_h,
                 "s2": mean_h2,
+                "e1": mean_vis,
+                "e2": mean_vis2,
                 "n": float(y.size),
                 "S1": float(mean_h.sum()),
                 "S2": float(mean_h2.sum()),
+                "E1": float(mean_vis.sum()),
+                "E2": float(mean_vis2.sum()),
                 "Sy": float(y.sum()),
-                "Syh": float(np.dot(y, mean_h)),
+                "Syh": float(np.dot(y, mean_vis)),
                 "wsum": float(w.sum()),
             }
         )
@@ -1450,23 +1482,30 @@ def _continuous_mstep(
     multiplies every compartment. Each channel keeps its own naive-size
     mean, spread, and mean hit rate. ``hold_r`` keeps that step fixed
     (a told visible shrink) and still updates the other parameters.
+
+    The step, the means and the spreads use the visible counts
+    ``(1 - D) h``, because a missed contact keeps its hit but not its
+    shift; the hit rate uses the hit counts. Channels share the step in
+    proportion to their precision ``1 / tau**2``, so the step and the
+    means are the joint maximum at the current spreads and no update
+    lowers the likelihood.
     """
     slope = float(np.log(r))
     num = 0.0
     den = 0.0
-    if update_location:
-        for pack in packs:
-            s1 = float(pack["S1"])
+    for pack in packs:
+        m = int(pack["m"])
+        prec = 1.0 / (float(tau[m]) ** 2)
+        if update_location:
+            e1_sum = float(pack["E1"])
             n = float(pack["n"])
-            num += float(pack["Syh"]) - s1 * float(pack["Sy"]) / n
-            den += float(pack["S2"]) - (s1 * s1) / n
-    else:
-        for pack in packs:
+            num += prec * (float(pack["Syh"]) - e1_sum * float(pack["Sy"]) / n)
+            den += prec * (float(pack["E2"]) - (e1_sum * e1_sum) / n)
+        else:
             y = np.asarray(pack["y"], dtype=float)
-            s1 = np.asarray(pack["s1"], dtype=float)
-            m = int(pack["m"])
-            num += float(np.dot(s1, y - float(mu[m])))
-            den += float(np.asarray(pack["s2"], dtype=float).sum())
+            e1 = np.asarray(pack["e1"], dtype=float)
+            num += prec * float(np.dot(e1, y - float(mu[m])))
+            den += prec * float(pack["E2"])
     new_slope = slope
     if not hold_r:
         if abs(den) >= _SLOPE_DEN_EPS and np.isfinite(num) and np.isfinite(den):
@@ -1480,20 +1519,19 @@ def _continuous_mstep(
     new_lam = lam.copy()
     for pack in packs:
         m = int(pack["m"])
-        y = np.asarray(pack["y"], dtype=float)
-        s1 = np.asarray(pack["s1"], dtype=float)
-        s2 = np.asarray(pack["s2"], dtype=float)
         n = float(pack["n"])
         if update_location:
-            new_mu[m] = (float(pack["Sy"]) - float(pack["S1"]) * new_slope) / n
-        mu_m = float(new_mu[m])
-        resid2 = (y - mu_m) ** 2 - 2.0 * new_slope * (y - mu_m) * s1
-        resid2 = resid2 + (new_slope ** 2) * s2
-        if update_location:
+            y = np.asarray(pack["y"], dtype=float)
+            e1 = np.asarray(pack["e1"], dtype=float)
+            e2 = np.asarray(pack["e2"], dtype=float)
+            new_mu[m] = (float(pack["Sy"]) - float(pack["E1"]) * new_slope) / n
+            mu_m = float(new_mu[m])
+            resid2 = (y - mu_m) ** 2 - 2.0 * new_slope * (y - mu_m) * e1
+            resid2 = resid2 + (new_slope ** 2) * e2
             new_tau[m] = _clip_tau(float(np.sqrt(max(float(np.mean(resid2)), 0.0))))
         wsum = float(pack["wsum"])
         if wsum > 0.0:
-            new_lam[m] = _clip_lam(float(s1.sum()) / wsum)
+            new_lam[m] = _clip_lam(float(pack["S1"]) / wsum)
     return new_mu, new_tau, new_lam, new_r
 
 
