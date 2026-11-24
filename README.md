@@ -1,25 +1,34 @@
 # memory-readout-bench
 
-**Can a learned memory be read from a static wiring diagram?** This repository is a simulation benchmark for that question, built on the fruit fly mushroom body with real connectome wiring. I simulate dopamine-gated learning on the hemibrain's Kenyon-cell-to-output-neuron synapses, degrade the weights the way electron microscopy (EM) would, and measure how well decoders can tell which odors the simulated fly learned. The setting is the fly experiment that the Memory Decoding Challenge itself proposes (train a fly on one of about 32 odors, then identify that odor from its connectome); see [how this benchmark maps onto it](#relation-to-the-challenges-fly-experiment).
+**Can a learned memory be read from a static wiring diagram?** This repository is a simulation benchmark for that question, built on the fruit fly mushroom body with real connectome wiring. I simulate dopamine-gated learning on the hemibrain's Kenyon-cell-to-output-neuron synapses, degrade the weights the way electron microscopy (EM) would, and measure how well decoders can tell which odor the simulated fly learned. The setting is the Memory Decoding Challenge's own proposed fly experiment, [Experiment 01](https://aspirationalneuroscience.org/experiments/): train a fly to associate one of about 32 odors with shock, then name that odor from its connectome ([how the benchmark maps onto it](#relation-to-the-challenges-fly-experiment)).
 
-**Main result, in this model:** the limit is set less by the decoder than by biology.
+## Experiment 01 in silico: the short answer
 
-- A decoder that models how memories are written, and how often each Kenyon cell fires, recovers learned odors almost perfectly from exact synapse sizes when the pre-learning weights are known: AUC 0.9998 at 80 stored memories and 0.979 at 640 (chance is 0.5). This needs each candidate odor's Kenyon-cell code: with 10% of those cells wrong it drops to 0.81 at 160 memories, but a version that tolerates a few wrong cells keeps 0.99 (Figure 18).
-- Without the animal's pre-learning weights, modelling their spread still gives AUC 0.931 at 80 memories under typical EM noise, against 0.993 when the same decoder is given the true pre-learning weights. This assumes each weakened synapse looks clearly smaller in EM.
-- What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with typical noise and no pre-learning weights falls to 0.60 at 160 memories (at `η = 0.6`, the weak end of the measured range). That fraction has not been measured.
-- In the challenge's own format, naming the trained odor out of 32, the realistic decoder (typical EM noise, no pre-learning weights) is right 81% of the time for a fly with no other memories (about 3.4 of 5 bits) and 26% with 640 other memories, assuming the weakening is fully visible (Figure 19a). If only part of it is visible, what matters is how much each memory visibly shrinks a synapse: this decoder names the odor at least half the time when synapses visibly shrink by about two thirds, and rarely when they shrink by half or less (Figure 20). Telling the decoder the true size of that visible step helps a lightly trained fly a lot when the pre-learning weights are known (one memory, two-thirds shrink: 0.87 to 0.96) and little without them (0.60 to 0.63); telling it a step that is too large is worse than letting it fit the step (0.87 to 0.60) (Figure 21). With 32 real odors (measured receptor responses), where the memory is stored matters more than the odors: a memory in the γ1pedc shock compartment, whose output neuron receives from 87% of Kenyon cells, was named correctly in every fly at every load tested, while a memory on a random channel was named 72% of the time with one memory and 51% with 160, with the weakening fully visible (Figure 19b). With only part of it visible, a γ1pedc memory is still named in almost every fly if each pairing visibly shrinks its synapses by about 60% or more, even without pre-learning weights; at a 37% shrink that decoder fails (0.07), while decoders given the pre-learning weights still name it 80% to 100% of the time (Figure 19c).
+In this model, the trained odor can be named out of 32 real odors in almost every fly, even without the fly's pre-learning synapse sizes, **if the shock memory sits in the γ1pedc compartment and one pairing visibly shrinks those synapses in EM by about 60% or more**. Whether learning leaves a structural change that large has not been measured; that is the experiment this benchmark points to ([below](#the-experiment-this-points-to)).
 
-**Status:** work in progress; simulation only; not peer reviewed. The best decoder shares the model's assumptions, so its scores are upper bounds (see [What this does not show](#what-this-does-not-show)).
+![Figure 19c: naming a real odor out of 32 against the visible shrink per memory, γ1pedc versus a random channel](figures/fig19c_y1pedc_visibility.png)
+
+*Figure 19c.* Probability of naming the trained odor out of 32 (right axis: bits; 5 bits means always right) against how much one pairing visibly shrinks a synapse in EM. Orange: memory in γ1pedc (MBON11); blue: memory on a random output channel. Circles: a fly with no other memories; squares: 160 other memories. Real odors, typical EM noise, 96 flies per point.
+
+What decides the answer, from the largest effect down:
+
+1. **Where the memory is stored.** MBON-γ1pedc>α/β, the output neuron of the best-studied shock compartment, receives input from 1,526 of the 1,750 Kenyon cells, the most of any output channel, so a memory there marks about 77 of the odor's 88 active cells. With the weakening fully visible, a γ1pedc memory was named in all 96 flies at every load; on a random channel, 72% of the time with one memory and 51% with 160 (Figure 19b). A 12-fly check with the memory on MBON22, a non-shock channel with 82% coverage, gave the same perfect score, so the advantage is coverage, not the compartment's identity.
+2. **How much of the weakening is visible in EM.** Without pre-learning weights, a γ1pedc memory is named in 86% to 100% of flies once one pairing visibly shrinks its synapses by 60% or more, in 50% to 69% at a 50% shrink, and in under 10% at a 37% shrink (Figure 19c). One pairing weakens these synapses by about 55% to 90% in recordings (Hige et al. 2015; Yamada, Davidson & Hige 2024), so a visible shrink of 60% or more needs strong learning (`η = 0.9`) with at least half of it visible, or `η = 0.6` with all of it visible; at the isolated-brain value (about 55%) even full visibility falls just short.
+3. **Whether the pre-learning weights are known.** A decoder given each synapse's starting size names a γ1pedc memory in at least 96% of flies even at a 37% shrink (Figure 19c). A real experiment can only approximate those weights, for example from untrained flies or species averages.
+
+What matters less than expected: real odors cost nothing significant compared with random ones (Figure 19b); similar distractor odors cost little, and 10% wrong Kenyon cells in the predicted odor codes cost little if the decoder tolerates a few mismatches (Figure 18).
+
+**Status:** work in progress; simulation only; not peer reviewed. The decoders share the model's assumptions and are given each candidate odor's Kenyon-cell code, so their scores are upper bounds. Each memory weakens a single output channel, and all results use one fly's wiring (see [What this does not show](#what-this-does-not-show)). The main results below are numbered in the order they were run; results 8 and 9 are the short answer above.
 
 ## The task
 
 Each run simulates one fly:
 
-1. The fly learns `K` odors (`K` = 80 to 640). Each learned odor weakens the synapses from its active Kenyon cells (KCs) onto one output channel.
+1. The fly learns `K` odors (`K` = 80 to 640 in Figures 10 to 18; 1 to 640 in Figures 19a to 21). Each learned odor weakens the synapses from its active Kenyon cells (KCs) onto one output channel.
 2. The decoder receives the input wiring, the KC-to-output synapse weights after learning (exact, or degraded as EM would degrade them), and an unlabelled list of `2K` candidate odors: the `K` learned ones and `K` distractors that were never learned.
 3. It scores every candidate. Performance is the conditioned AUC: the probability that a randomly chosen learned odor scores higher than a randomly chosen distractor (0.5 = chance, 1 = perfect). Decoders also name the channel each odor was learned in.
 
-Results are means over 50 independent runs (seeds) per condition (Figure 17: 20, or 10 for its model-based decoders at `η` = 0.5 and 0.7), and decoders are compared on the same runs.
+Results are means over 50 independent runs (seeds) per condition (Figure 17: 20, or 10 for its model-based decoders at `η` = 0.5 and 0.7), and decoders are compared on the same runs. From Figure 19a on, the task is the challenge's own: each trained odor is ranked against 31 untrained odors and scored as the probability of naming it, and in bits, on fresh flies (seeds 5000 onward; Figures 19b and 19c: 96 flies, seeds 6000 onward).
 
 This is a recognition task (is this odor stored?), not recall (what is stored?), because the decoder is given the candidates. It is also the form of the challenge's own fly experiment ([below](#relation-to-the-challenges-fly-experiment)), where the decoder picks the trained odor from a list of about 32. Early experiments without a candidate list are in [docs/early_results.md](docs/early_results.md).
 
@@ -28,9 +37,9 @@ Why 80 to 640 memories? A lab fly is trained on one or two odors, but its synaps
 ## Model
 
 - **Input wiring.** Real hemibrain v1.2.1 wiring from 113 uniglomerular projection neurons (PNs, 55 glomeruli) to 1,750 KCs. The other 169 of 1,919 KCs have no PN input at 3 or more synapses and are dropped. Each KC averages its PN inputs (degree normalization), and the 5% most driven KCs fire (k-winners-take-all, 88 KCs per odor), a stand-in for APL inhibition.
-- **Odors.** One Uniform[0, 1) value per glomerulus, shared by that glomerulus's PNs. Two random odors share about 10% of their active KCs.
+- **Odors.** One Uniform[0, 1) value per glomerulus, shared by that glomerulus's PNs. Two random odors share about 10% of their active KCs. Figures 19b and 19c use 32 real odors instead, from measured receptor responses (DoOR; see [Data and attribution](#data-and-attribution)); in the model their codes share 12.6% of active KCs on average.
 - **Output wiring.** Real hemibrain KC-to-MBON synapse counts, grouped into 36 MBON-type channels (71 cells; types as in Li et al. 2020), used as the pre-learning weights `W0`.
-- **Learning.** Each memory picks one channel at random and multiplies the weights of the odor's active KCs in that channel by `(1 − η)`. After `K` memories `W = W0 · (1 − η)^h`, where `h` counts the memories that weakened that synapse. The default is `η = 0.8`; values from 0.5 to 0.95 are tested.
+- **Learning.** Each memory picks one channel at random (in Figures 19b and 19c the trained memory goes to a shock compartment instead) and multiplies the weights of the odor's active KCs in that channel by `(1 − η)`. After `K` memories `W = W0 · (1 − η)^h`, where `h` counts the memories that weakened that synapse. The default is `η = 0.8`; values from 0.5 to 0.95 are tested.
 - **Measurement.** The decoder sees exact weights, or weakened/not-weakened labels, with lognormal size noise (`σ = 0.52`, "typical", or `σ = 1.04`, "heavy") and missed synapses (11% or 22%). The typical values come from EM of mouse cortex (Dorkenwald et al. 2022); heavy is twice typical. Figure 17 adds a visibility `v`: the fraction of the weakening that shows up as a change in size.
 - **Decoders.** Two simple ones: the fractional drop in an odor's drive into each channel, and a binomial test of how many of the odor's synapses look weakened. And a model-based one: the likelihood ratio of "learned in this channel" against "not learned", from a model of the hidden hit counts `h`, with per-KC firing rates and, when the pre-learning weights are unknown, a per-channel lognormal model of them fitted by expectation–maximization. A tolerant version (Figure 18) caps how much one unweakened synapse can count against an odor.
 
@@ -39,7 +48,7 @@ Why 80 to 640 memories? A lab fly is trained on one or two odors, but its synaps
 | Decoder | Pre-learning weights | Also told |
 | --- | --- | --- |
 | Fractional, binomial | True `W0`, or each channel's median observed weight | Binomial: a synapse counts as weakened below half of `W0` |
-| Model-based, `W0` known | True `W0` | The learning rule and `η`; the measurement's noise level and dropout rate; per-KC firing rates estimated from the model's own odor distribution (where stated) |
+| Model-based, `W0` known | True `W0` | The learning rule and `η`; the measurement's noise level and dropout rate; per-KC firing rates estimated from the model's own odor distribution (where stated); in Figure 21, optionally the size of the visible step |
 | Model-based, `W0` unknown | A lognormal per channel, fitted to the observed weights | The learning rule; the dropout rate; on labels, the size of a weakened label (0.2 of the starting size); on exact sizes the step is fitted; per-KC firing rates as above |
 
 ## Main results
@@ -157,7 +166,7 @@ Real odors cost little: on the same flies, the difference from random odors is w
 
 ### 9. How much of the γ1pedc mark must be visible (Figure 19c)
 
-![Figure 19c: naming a real odor out of 32 against the visible shrink per memory, γ1pedc versus a random channel](figures/fig19c_y1pedc_visibility.png)
+The figure for this result is at the [top of this page](#experiment-01-in-silico-the-short-answer).
 
 Figure 19c repeats Figure 19b's real-odor Experiment 01 under Figure 20's graded visibility (continuous noisy weights), at η = 0.6 and 0.9 with half, three quarters or all of the weakening visible. The same 96 flies carry the trained memory either in MBON-γ1pedc>α/β (MBON11) or on a random channel, with identical background memories and microscope noise. Probability of naming the trained odor, γ1pedc / random channel:
 
@@ -200,8 +209,8 @@ These figures trace how the decoders above were reached on the real output wirin
 
 1. **Recognition, not recall.** The decoder ranks a given list of candidate odors. Without a list, the early toy model rebuilds a single memory from the wiring (centered cosine 0.92), but ten memories blend (0.39; [docs/early_results.md](docs/early_results.md)).
 2. **The scores are upper bounds.** The model-based decoder assumes the same learning rule that generated the data and is told what the table in [Model](#model) lists, including each candidate odor's exact KC code. Two mismatches have been tested: real pre-learning weights are not lognormal (the decoder still works), and all-or-none visibility (it fails unless told `v`). Errors in the KC code are tested in Figure 18; mismatches in the learning rule and its compartments are not yet tested.
-3. **Odors are random, not real chemicals.** Two random model odors share about 10% of their active KCs; 3-octanol and 4-methylcyclohexanol, which flies tell apart easily, share about 30% (Hige et al. 2015). Blended distractors at 30% and 50% overlap cost little (Figure 18), but blends are not real odors. The real test uses measured glomerular responses to specific odors (next section).
-4. **Learning is simplified.** Each memory weakens one randomly chosen channel, by the same factor, permanently and without noise. One pairing weakens the KC-to-MBON-γ1pedc synapse by about 90% in a living fly (Hige et al. 2015) and about 55% in an isolated brain (Yamada, Davidson & Hige 2024), so the tested `η` values span the measured range. Real depression also differs between compartments and KC types, fades within about 10 minutes at some synapses, and coexists with a slower potentiation (Yamada et al. 2024).
+3. **Odor codes are modelled, not measured.** Figures 10 to 21 use random odors; Figures 19b and 19c use 32 real odors whose glomerular responses come from DoOR, passed through the model's KC encoding. In the model those codes overlap less than measured ones: 3-octanol and 4-methylcyclohexanol share 15% of active KCs, against about 30% in vivo (Hige et al. 2015). Blended distractors at 30% and 50% overlap cost little (Figure 18).
+4. **Learning is simplified.** Each memory weakens one output channel (randomly chosen, except the trained memory in Figures 19b and 19c), by the same factor, permanently and without noise; in the fly, dopamine in a compartment acts on every output neuron there. One pairing weakens the KC-to-MBON-γ1pedc synapse by about 90% in a living fly (Hige et al. 2015) and about 55% in an isolated brain (Yamada, Davidson & Hige 2024), so the tested `η` values span the measured range. Real depression also differs between compartments and KC types, fades within about 10 minutes at some synapses, and coexists with a slower potentiation (Yamada et al. 2024).
 5. **The measurement is borrowed, and there is one animal.** The EM noise parameters come from mouse cortex, not fly. Whether the weakening is structurally visible is unknown. All results use one fly's wiring, whose "pre-learning" weights already carry that fly's own experience.
 
 ## Relation to the challenge's fly experiment
@@ -212,14 +221,14 @@ The Memory Decoding Challenge's own first proposed experiment ([Experiment 01](h
 | --- | --- | --- |
 | Trace readable in one fly, without its pre-learning weights | Figure 16 (pre-learning weights modelled within the animal), Figures 17 and 20 (EM visibility) | Done |
 | Accurate KC-ensemble predictions | Figure 18 (wrong KCs in the predicted codes) | Done |
-| One odor out of about 32 (about 5 bits) | Figure 19a: each learned odor ranked against 31 untrained odors | Done, with random odors and full visibility |
-| Real odors with known glomerular responses | Figure 19b: 32 odors from DoOR | Done, with full visibility |
+| One odor out of about 32 (about 5 bits) | Figures 19a to 21: each trained odor ranked against 31 untrained odors | Done, with random and real odors, at full and partial visibility |
+| Real odors with known glomerular responses | Figures 19b and 19c: 32 odors from DoOR | Done, at full and partial visibility |
 | Memory in shock-related compartments | Figures 19b and 19c: trained memory in a PPL1-targeted channel or in γ1pedc (MBON11), at full and partial EM visibility; other memories on random channels | Partly: one channel per memory, not every output neuron of a compartment |
 | Memory present at 24 hours | Depression sizes from recordings over minutes to about an hour | Not yet |
 
 ## The experiment this points to
 
-The missing number is the structural fraction of learning-induced depression at KC-to-MBON synapses. The one structural change reported so far is a rise, not a fall, and it does not last: after paired aversive conditioning, the active-zone proteins Bruchpilot and Unc13A increase in Kenyon cells for a few hours, with lobe-specific dynamics (Turrel et al. 2022). Whether a lasting, odor-specific mark exists, and in which direction, could be measured by comparing synapse number and size (for example T-bar or active-zone size) in a well-studied compartment such as γ1pedc (Aso et al. 2014; Hige et al. 2015) between flies trained on a known odor and untrained controls. Figure 17 translates that fraction into expected readability.
+The missing number is the structural fraction of learning-induced depression at KC-to-MBON synapses. The one structural change reported so far is a rise, not a fall, and it does not last: after paired aversive conditioning, the active-zone proteins Bruchpilot and Unc13A increase in Kenyon cells for a few hours, with lobe-specific dynamics (Turrel et al. 2022). Whether a lasting, odor-specific mark exists, and in which direction, could be measured by comparing synapse number and size (for example T-bar or active-zone size) in a well-studied compartment such as γ1pedc (Aso et al. 2014; Hige et al. 2015) between flies trained on a known odor and untrained controls. Figures 17, 20 and 19c translate that fraction into expected readability; for γ1pedc, the deciding question is whether one pairing visibly shrinks the synapses by more than about half (Figure 19c).
 
 ## Related work
 
@@ -227,9 +236,9 @@ Reconstructing stored patterns from synaptic connectivity has been studied theor
 
 ## How this was built
 
-- Python (NumPy, SciPy) with 162 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
+- Python (NumPy, SciPy) with 183 tests (`pytest`). When a figure reuses an earlier condition, its script checks that it reproduces the earlier numbers exactly (to 1e-9).
 - [docs/decision_log.md](docs/decision_log.md) records every modelling choice, run and result with its date; corrections are added as new rows rather than by editing old ones.
-- From Figure 12 on, a prediction with six checkable parts was written into the decision log before each run and scored afterwards: 3, 5, 4, 1, 2, 6, 6, 4 and 6 of 6 parts right for Figures 12 to 20. The Figure 16 prediction was logged after its sweep had started, the Figure 17 prediction after seeing one seed's fitted step sizes, and two parts of the Figure 18 prediction after an independent review had reported numbers for the same cells.
+- From Figure 12 on, a prediction with six checkable parts was written into the decision log before each run and scored afterwards: 3, 5, 4, 1, 2, 6, 6, 4, 6 and 3 of 6 parts right for Figures 12 to 21, then 2 for Figure 19b and 5 for Figure 19c. The Figure 16 prediction was logged after its sweep had started, the Figure 17 prediction after seeing one seed's fitted step sizes, and two parts of the Figure 18 prediction after an independent review had reported numbers for the same cells.
 - Before release, an independent AI review of the code and claims found one bug (a shared random stream in Figure 13) and three overstated claims; all were fixed and logged.
 - The project was built with AI assistance. Claude (Anthropic) helped design the experiments, wrote the logged predictions, and helped interpret the results and draft this README. Coding agents in the Cursor editor wrote most of the code from written specifications. I chose the direction, reviewed every plan and result, ran every experiment and kept the record.
 
@@ -309,7 +318,7 @@ Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs 
 
 ## Other limitations
 
-- k-WTA breaks ties by preferring higher KC index; harmless with continuous random odors, but binary odors or integer inputs would bias which KCs are active.
+- k-WTA breaks ties by preferring higher KC index; harmless with continuous random odors, but binary odors or integer inputs would bias which KCs are active. Six of the 32 real odors (Figures 19b and 19c) have an exact tie at the 88th KC, so their codes depend on this rule.
 - Depression compounds multiplicatively on repeated hits, so weight depth carries information about shared KCs that may help or hurt decoding.
 - Degree normalization is an idealized stand-in for how real KCs might compensate for their number of inputs.
 - The real PN-to-KC wiring decodes slightly worse than degree-matched random wiring (about 1 to 2 AUC points); the cause is not yet known ([docs/early_results.md](docs/early_results.md)).
@@ -332,6 +341,7 @@ Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs 
 - [x] 1 of 32 with partial EM visibility (Figure 20)
 - [x] Give the decoder the expected visible step (Figure 21)
 - [x] Real odors from measured glomerular responses (Figure 19b)
+- [x] γ1pedc at partial EM visibility (Figure 19c)
 - [ ] Figure 17 at the strong end of the measured η (about 0.9)
 - [ ] Route memories to real compartments (DAN-to-compartment map); Figure 19b routes the trained memory only, one channel per memory
 - [ ] Model-mismatch tests: compartment-specific η and lifetime, recovery, potentiation, noisy learning
