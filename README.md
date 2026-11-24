@@ -7,7 +7,7 @@
 - A decoder that models how memories are written, and how often each Kenyon cell fires, recovers learned odors almost perfectly from exact synapse sizes when the pre-learning weights are known: AUC 0.9998 at 80 stored memories and 0.979 at 640 (chance is 0.5). This needs each candidate odor's Kenyon-cell code: with 10% of those cells wrong it drops to 0.81 at 160 memories, but a version that tolerates a few wrong cells keeps 0.99 (Figure 18).
 - Without the animal's pre-learning weights, modelling their spread still gives AUC 0.931 at 80 memories under typical EM noise, against 0.993 when the same decoder is given the true pre-learning weights. This assumes each weakened synapse looks clearly smaller in EM.
 - What decides readability is whether learning leaves an EM-visible trace. In isolated-brain recordings the weakening at these synapses is a change in transmitter release. If only half of it shows up as a change in synapse size, readability with typical noise and no pre-learning weights falls to 0.60 at 160 memories (at `η = 0.6`, the weak end of the measured range). That fraction has not been measured.
-- In the challenge's own format, naming the trained odor out of 32, the realistic decoder (typical EM noise, no pre-learning weights) is right 81% of the time for a fly with no other memories (about 3.4 of 5 bits) and 26% with 640 other memories, assuming the weakening is fully visible (Figure 19a). If only part of it is visible, what matters is how much each memory visibly shrinks a synapse: this decoder names the odor at least half the time when synapses visibly shrink by about two thirds, and rarely when they shrink by half or less (Figure 20). Telling the decoder the true size of that visible step helps a lightly trained fly a lot when the pre-learning weights are known (one memory, two-thirds shrink: 0.87 to 0.96) and little without them (0.60 to 0.63); telling it a step that is too large is worse than letting it fit the step (0.87 to 0.60) (Figure 21). With 32 real odors (measured receptor responses), where the memory is stored matters more than the odors: a memory in the γ1pedc shock compartment, whose output neuron receives from 87% of Kenyon cells, was named correctly in every fly at every load tested, while a memory on a random channel was named 72% of the time with one memory and 51% with 160 (Figure 19b).
+- In the challenge's own format, naming the trained odor out of 32, the realistic decoder (typical EM noise, no pre-learning weights) is right 81% of the time for a fly with no other memories (about 3.4 of 5 bits) and 26% with 640 other memories, assuming the weakening is fully visible (Figure 19a). If only part of it is visible, what matters is how much each memory visibly shrinks a synapse: this decoder names the odor at least half the time when synapses visibly shrink by about two thirds, and rarely when they shrink by half or less (Figure 20). Telling the decoder the true size of that visible step helps a lightly trained fly a lot when the pre-learning weights are known (one memory, two-thirds shrink: 0.87 to 0.96) and little without them (0.60 to 0.63); telling it a step that is too large is worse than letting it fit the step (0.87 to 0.60) (Figure 21). With 32 real odors (measured receptor responses), where the memory is stored matters more than the odors: a memory in the γ1pedc shock compartment, whose output neuron receives from 87% of Kenyon cells, was named correctly in every fly at every load tested, while a memory on a random channel was named 72% of the time with one memory and 51% with 160, with the weakening fully visible (Figure 19b). With only part of it visible, a γ1pedc memory is still named in almost every fly if each pairing visibly shrinks its synapses by about 60% or more, even without pre-learning weights; at a 37% shrink that decoder fails (0.07), while decoders given the pre-learning weights still name it 80% to 100% of the time (Figure 19c).
 
 **Status:** work in progress; simulation only; not peer reviewed. The best decoder shares the model's assumptions, so its scores are upper bounds (see [What this does not show](#what-this-does-not-show)).
 
@@ -155,6 +155,23 @@ Figure 19b runs Experiment 01 with 32 real odors: their glomerular response patt
 
 Real odors cost little: on the same flies, the difference from random odors is within ±0.10 and not significant for any decoder at any load, except that the binomial decoder does better with real odors at 160 memories (+0.13). In the model the real panel's Kenyon-cell codes overlap only slightly more than random odors' (mean 0.126 against 0.103 of 88 active cells), though some pairs overlap strongly (propanoic and acetic acid 0.80, 4-methylcyclohexanol and phenethyl alcohol 0.75); 3-octanol and 4-methylcyclohexanol share 0.15, about half the roughly 30% reported in vivo (Hige et al. 2015). Searching only the shock channels helps a little (+0.02 to +0.06 without pre-learning weights). The large effect is the channel: MBON11 receives from 1,526 of the 1,750 Kenyon cells, so a memory there marks about 77 of the odor's 88 cells and leaves no room for confusion. The same code path with the memory routed instead to MBON22 (82% coverage, not a shock channel) also scored 1.00 at 160 memories in a 12-fly check, while MBON25 (22%) and MBON34 (10%) scored 0.58 and 0.25. So readability follows how many Kenyon cells the storing channel contacts, as in Figure 11, and the γ1pedc compartment, where aversive memory is best established, happens to be read by the most widely connected output neuron. This assumes, as Figure 19a does, that the weakening is fully visible in EM, that memories are spread evenly over the 36 channels (about 4 of 160 land in γ1pedc), and that the counts in the hemibrain reflect synapses that dopamine in γ1pedc can change.
 
+### 9. How much of the γ1pedc mark must be visible (Figure 19c)
+
+![Figure 19c: naming a real odor out of 32 against the visible shrink per memory, γ1pedc versus a random channel](figures/fig19c_y1pedc_visibility.png)
+
+Figure 19c repeats Figure 19b's real-odor Experiment 01 under Figure 20's graded visibility (continuous noisy weights), at η = 0.6 and 0.9 with half, three quarters or all of the weakening visible. The same 96 flies carry the trained memory either in MBON-γ1pedc>α/β (MBON11) or on a random channel, with identical background memories and microscope noise. Probability of naming the trained odor, γ1pedc / random channel:
+
+| Visible shrink per memory (η, v) | No `W0`, 1 memory | No `W0`, 160 memories | Known `W0` (model), 160 memories | Binomial, 160 memories |
+| --- | --- | --- | --- | --- |
+| 90% (0.9, 1) | 1.00 / 0.82 | 1.00 / 0.76 | 1.00 / 0.91 | 1.00 / 0.68 |
+| 82% (0.9, 0.75) | 1.00 / 0.70 | 1.00 / 0.64 | 1.00 / 0.85 | 1.00 / 0.66 |
+| 68% (0.9, 0.5) | 1.00 / 0.51 | 0.98 / 0.47 | 1.00 / 0.80 | 0.99 / 0.63 |
+| 60% (0.6, 1) | 0.98 / 0.33 | 0.86 / 0.33 | 1.00 / 0.74 | 0.99 / 0.55 |
+| 50% (0.6, 0.75) | 0.69 / 0.15 | 0.50 / 0.21 | 1.00 / 0.61 | 0.94 / 0.42 |
+| 37% (0.6, 0.5) | 0.07 / 0.05 | 0.09 / 0.06 | 0.96 / 0.42 | 0.80 / 0.29 |
+
+γ1pedc beats a random channel in every cell; the paired difference is significant in all but the two no-`W0` cells at a 37% shrink. Without pre-learning weights the γ1pedc result has a sharp threshold: almost every fly is named once a pairing visibly shrinks its synapses by about 60% or more, about half to two thirds of flies at 50%, and almost none at 37%. With pre-learning weights (the model decoder, or the binomial decoder, which also compares each weight with its starting value), γ1pedc is still named in 80% to 100% of flies at a 37% shrink. In the measured range of learning strength, a shrink of 60% or more corresponds to η = 0.9 with at least half of the weakening visible, or η = 0.6 with all of it visible. So for Experiment 01 the deciding measurement at γ1pedc is whether one pairing visibly shrinks the synapses by more than about half; below that, the decoder needs a good estimate of each synapse's starting size. Why the no-`W0` decoder fails at a 37% shrink even with about 77 marked contacts has not been tested; a likely reason is that the natural spread of starting sizes within the channel is larger than one visible step (Figure 17).
+
 ### Supporting results (Figures 10 to 14)
 
 These figures trace how the decoders above were reached on the real output wiring.
@@ -197,7 +214,7 @@ The Memory Decoding Challenge's own first proposed experiment ([Experiment 01](h
 | Accurate KC-ensemble predictions | Figure 18 (wrong KCs in the predicted codes) | Done |
 | One odor out of about 32 (about 5 bits) | Figure 19a: each learned odor ranked against 31 untrained odors | Done, with random odors and full visibility |
 | Real odors with known glomerular responses | Figure 19b: 32 odors from DoOR | Done, with full visibility |
-| Memory in shock-related compartments | Figure 19b: trained memory in a PPL1-targeted channel or in γ1pedc (MBON11); other memories on random channels | Partly: one channel per memory, not every output neuron of a compartment |
+| Memory in shock-related compartments | Figures 19b and 19c: trained memory in a PPL1-targeted channel or in γ1pedc (MBON11), at full and partial EM visibility; other memories on random channels | Partly: one channel per memory, not every output neuron of a compartment |
 | Memory present at 24 hours | Depression sizes from recordings over minutes to about an hour | Not yet |
 
 ## The experiment this points to
@@ -267,6 +284,8 @@ python scripts/fetch_door.py                   # downloads DoOR.data at a pinned
 python scripts/door_odors.py --write-panel     # rebuilds data/door_panel_32.csv
 python scripts/fig19b_real_odors.py            # about 15 minutes
 python scripts/fig19b_summary.py
+python scripts/fig19c_y1pedc_visibility.py     # about 2.5 hours
+python scripts/fig19c_summary.py
 ```
 
 Figures 1 to 9 (early model; see [docs/early_results.md](docs/early_results.md)):
