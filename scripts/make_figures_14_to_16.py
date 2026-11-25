@@ -290,7 +290,7 @@ FIG16_SERIES = (
         COLOR_L16_REF,
         "-",
         1.5,
-        "same, with reference animal",
+        "same, told this fly's lognormal parameters",
     ),
     (
         "binomial",
