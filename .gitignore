@@ -230,3 +230,4 @@ results/_fig17_seed4000_old/
 
 # Pinned DoOR.data downloads; the derived 32-odor panel is committed.
 data/door_raw/
+.cursor/

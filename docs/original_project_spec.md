@@ -87,13 +87,11 @@ Dependencies: `numpy`, `scipy`, `scikit-learn`, `matplotlib`, `pytest`. No PyTor
 ## Cursor rules file (`.cursor/rules/project.mdc`)
 
 ```
-This is a computational neuroscience research project for a PhD portfolio.
 - Keep code simple, explicit, and NumPy-based. No unnecessary abstractions.
 - Every function gets a docstring stating the biological meaning of its inputs/outputs.
 - Write or update a pytest test for every new function.
 - Never change a test to make it pass without explaining why the test was wrong.
 - Use a seeded np.random.Generator passed explicitly; no global randomness.
-- After writing code, explain it in plain language so the author can defend it.
 ```
 
 ---
