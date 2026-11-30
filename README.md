@@ -408,7 +408,7 @@ Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs 
 
 ## Roadmap
 
-- [x] Blind decoder (no candidate list; recover odors from depressed synapses via `J`)
+- [x] Blind decoder with no candidate list (early toy model; degrades quickly as memories accumulate)
 - [x] Peeling decoder (unmix same-valence memories)
 - [x] Correlated odors
 - [x] Real hemibrain PN→KC wiring (Figures 7–8)
@@ -424,12 +424,15 @@ Figures 1 to 9 write `results/fig1.csv` through `results/fig9.csv` and the PNGs 
 - [x] Real odors from measured glomerular responses (Figure 19b)
 - [x] γ1pedc at partial EM visibility (Figure 19c)
 - [x] The 24-hour compartment, α3, at partial EM visibility, with α2sc alongside (Figure 19e)
+- [x] Why the decoder without pre-learning sizes needs about an 80% visible shrink: the pile of single-synapse contacts (Figure 22)
 - [ ] The visible step told, in α3 (the γ-lobe-only γ1pedc run, once planned as Figure 19d, was dropped: γ1pedc holds a short-term memory)
 - [ ] A decoder restricted to the trained output neuron (MBON14 for α3), and α3's capacity for several memories
 - [ ] A model of starting sizes shaped like real synapse counts, so the decoder without pre-learning weights can fit the visible step
 - [ ] Figure 17 at the strong end of the measured η (about 0.9)
-- [ ] Route memories to real compartments (DAN-to-compartment map); Figures 19b, 19c and 19e route the trained memory only, one channel per memory
+- [ ] Route memories to real compartments (dopamine-neuron-to-compartment map); Figures 19b, 19c and 19e route the trained memory only, one channel per memory
 - [ ] Model-mismatch tests: compartment-specific η and lifetime, recovery, potentiation, noisy learning
+- [ ] A trace that grows, or changes synapse number, instead of shrinking
+- [ ] The single-synapse pile in another connectome (FlyWire), to check it is not a reconstruction artefact
 - [ ] Species-average priors from several fly connectomes (KCs cannot be matched one-to-one across flies)
 - [ ] Preprint
 
